@@ -150,6 +150,9 @@ table.stock .model { font-weight: 600; }
 .prepgrid { display: grid; grid-template-columns: 80px 1fr 130px auto; gap: 8px 10px; align-items: center; }
 .prepgrid input[type=date], .prepgrid input[type=time], .prepgrid select { border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; background: var(--bg); min-width: 0; width: 100%; }
 .prepgrid .lbl { font-weight: 600; }
+.prepgrid .hm { display: flex; align-items: center; gap: 3px; }
+.prepgrid .hm select { border: 1px solid var(--line); border-radius: 8px; padding: 7px 4px; background: var(--bg); width: auto; min-width: 0; flex: 1; }
+.prepgrid .hm select:disabled { opacity: .45; }
 .prepgrid .donebox { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 78px; }
 .prepgrid input:disabled { opacity: .45; }
 .prepgrid label.done { display: flex; gap: 6px; align-items: center; justify-content: flex-start; font-size: 13px; white-space: nowrap; margin: 0; }
@@ -749,7 +752,12 @@ table.preview tr.skip td { color: var(--muted); }
           <div class="prepgrid">${PREP.map(([k, label, mins]) => { const t = prepOf(d)[k] || {}; return `
             <span class="lbl">${label}<span class="hint" style="display:block;font-weight:400">${mins === 90 ? "1,5 h" : mins / 60 + " h"}</span></span>
             <input type="date" id="p-${k}-date" value="${esc(t.date || "")}" aria-label="${label} – dátum" ${t.skip ? "disabled" : ""}>
-            <input type="time" id="p-${k}-time" step="900" min="${fmtMin(PREP_OPEN)}" max="${fmtMin(PREP_CLOSE - mins)}" value="${esc(t.time || "")}" aria-label="${label} – čas začiatku" title="Od ${fmtMin(PREP_OPEN)} po 15 minútach, najneskôr ${fmtMin(PREP_CLOSE - mins)}" ${t.skip ? "disabled" : ""}>
+            <div class="hm" title="Od ${fmtMin(PREP_OPEN)} po 15 minútach, najneskôr ${fmtMin(PREP_CLOSE - mins)}">
+              <select id="p-${k}-h" aria-label="${label} – hodina" ${t.skip ? "disabled" : ""}><option value="">hh</option>${Array.from({ length: Math.floor((PREP_CLOSE - mins) / 60) - PREP_OPEN / 60 + 1 }, (_, i) => pad(PREP_OPEN / 60 + i)).map(h => `<option ${(t.time || "").slice(0, 2) === h ? "selected" : ""}>${h}</option>`).join("")}</select>
+              <span>:</span>
+              <select id="p-${k}-m" aria-label="${label} – minúty" ${t.skip ? "disabled" : ""}><option value="">mm</option>${["00", "15", "30", "45"].map(m => `<option ${t.time && t.time.slice(3, 5) === m ? "selected" : ""}>${m}</option>`).join("")}</select>
+              <input type="hidden" id="p-${k}-time" value="${esc(t.time || "")}">
+            </div>
             <div class="donebox"><label class="done"><input type="checkbox" id="p-${k}-done" ${t.done ? "checked" : ""} ${t.skip ? "disabled" : ""}> hotové</label>${k === "tires" ? `
               <label class="done"><input type="checkbox" id="p-tires-skip" ${t.skip ? "checked" : ""}> NIE</label>` : ""}</div>`; }).join("")}
           </div>
@@ -1264,14 +1272,13 @@ table.preview tr.skip td { color: var(--muted); }
   $("sheetRoot").addEventListener("change", async e => {
     const s = state.sheet; if (!s) return;
     if (s.mode === "stockEdit") {
-      const tm = /^p-(\w+)-time$/.exec(e.target.id || "");
-      if (tm && e.target.value) {
-        let m = Math.round(toMin(e.target.value) / 15) * 15;
-        const mins = (PREP.find(x => x[0] === tm[1]) || [0, 0, 60])[2];
-        m = Math.max(PREP_OPEN, Math.min(m, PREP_CLOSE - mins));
-        if (fmtMin(m) !== e.target.value) { e.target.value = fmtMin(m); toast(`Čas upravený na ${fmtMin(m)} (po 15 minútach, od ${fmtMin(PREP_OPEN)}).`); }
+      const hm = /^p-(\w+)-(h|m)$/.exec(e.target.id || "");
+      if (hm) {
+        const H = $(`p-${hm[1]}-h`), M = $(`p-${hm[1]}-m`);
+        if (H.value && !M.value) M.value = "00";
+        $(`p-${hm[1]}-time`).value = H.value ? `${H.value}:${M.value || "00"}` : "";
       }
-      if (e.target.id === "p-tires-skip") ["p-tires-date", "p-tires-time", "p-tires-done"].forEach(id => { $(id).disabled = e.target.checked; if (e.target.checked && id === "p-tires-done") $(id).checked = false; });
+      if (e.target.id === "p-tires-skip") ["p-tires-date", "p-tires-h", "p-tires-m", "p-tires-done"].forEach(id => { $(id).disabled = e.target.checked; if (e.target.checked && id === "p-tires-done") $(id).checked = false; });
       return;
     }
     if (s.mode === "import") { if (e.target.id === "importFile" && e.target.files[0]) readImportFile(e.target.files[0]); return; }
