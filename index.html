@@ -150,9 +150,10 @@ table.stock .model { font-weight: 600; }
 .prepgrid { display: grid; grid-template-columns: 80px 1fr 130px auto; gap: 8px 10px; align-items: center; }
 .prepgrid input[type=date], .prepgrid input[type=time] { border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; background: var(--bg); min-width: 0; width: 100%; }
 .prepgrid .lbl { font-weight: 600; }
-.prepgrid .donebox { display: flex; flex-direction: column; gap: 2px; }
+.prepgrid .donebox { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 78px; }
 .prepgrid input:disabled { opacity: .45; }
-.prepgrid label.done { display: flex; gap: 6px; align-items: center; font-size: 13px; white-space: nowrap; }
+.prepgrid label.done { display: flex; gap: 6px; align-items: center; justify-content: flex-start; font-size: 13px; white-space: nowrap; margin: 0; }
+.prepgrid label.done input { margin: 0; flex: none; }
 @media (max-width: 440px) { .prepgrid { grid-template-columns: 1fr 1fr; } .prepgrid .lbl { grid-column: 1 / -1; } }
 .vinwrap { display: inline-flex; align-items: center; gap: 6px; }
 .copybtn { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 6px; padding: 3px 5px; line-height: 0; }
