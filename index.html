@@ -387,6 +387,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
   const daysWord = n => n === 1 ? "deň" : (n >= 2 && n <= 4 ? "dni" : "dní");
   const daysSince = dateStr => dateStr ? Math.max(0, Math.round((parseIso(iso(new Date())) - parseIso(dateStr)) / 86400000)) : null;
   const vehicleName = v => [v.model, v.trim, v.color].filter(Boolean).join(" · ");
+  const colorsOf = v => [v.color && "exteriér " + v.color, v.interior && "interiér " + v.interior].filter(Boolean).join(", ");
   const stockById = id => state.stock.find(v => v.id === id);
   // "ATTO 2 DM-i" or "byd atto 2 dm-i" -> "BYD Atto 2 DM-i": the dealership's own spelling of each model.
   function canonicalModel(name) {
@@ -519,7 +520,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
         html += `<button class="row" data-id="${esc(b.id)}" style="--stc:${st.color}">
           <div class="time">${esc(b.start)}<small>do ${fmtMin(toMin(b.start) + b.duration)}</small></div>
           <div class="main"><div class="who">${esc(b.customer)}</div>
-            <div class="meta">${b.vehicle ? `<span>${esc(b.vehicle)}</span>` : ""}${b.reg ? `<span class="plate">${esc(b.reg)}</span>` : ""}${BAYS > 1 ? `<span>Miesto ${esc(b.bay)}</span>` : ""}${b.exec ? `<span>predajca: ${esc(b.exec)}</span>` : ""}</div></div>
+            <div class="meta">${b.vehicle ? `<span>${esc(b.vehicle)}</span>` : ""}${BAYS > 1 ? `<span>Miesto ${esc(b.bay)}</span>` : ""}${b.exec ? `<span>predajca: ${esc(b.exec)}</span>` : ""}</div></div>
           <div class="right"><span class="pill">${st.label}</span>
             <div><div class="prog"><i style="width:${Math.round(p / CHECK_KEYS.length * 100)}%"></i></div><div class="progtxt">${p}/${CHECK_KEYS.length} úkonov</div></div></div>
         </button>`;
@@ -536,7 +537,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
     if (f !== "active" && f !== "all" && v.status !== f) return false;
     const q = state.stockQuery.trim().toLowerCase();
     if (!q) return true;
-    return [v.model, powertrain(v.model), v.trim, v.color, v.vin, v.reg, v.customer, v.notes].some(x => String(x || "").toLowerCase().includes(q));
+    return [v.model, powertrain(v.model), v.trim, v.color, v.interior, v.vin, v.customer, v.notes].some(x => String(x || "").toLowerCase().includes(q));
   }
 
   function renderStockSummary() {
@@ -562,7 +563,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
     const hadFocus = document.activeElement && document.activeElement.id === "stockSearch";
     const caret = hadFocus ? document.activeElement.selectionStart : 0;
     $("view").innerHTML = `<div class="stocktools">
-        <input id="stockSearch" type="search" placeholder="Hľadať model, farbu, VIN, EČV, zákazníka…" value="${esc(state.stockQuery)}" aria-label="Hľadať vo vozidlách">
+        <input id="stockSearch" type="search" placeholder="Hľadať model, farbu, VIN, zákazníka…" value="${esc(state.stockQuery)}" aria-label="Hľadať vo vozidlách">
         <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať z Excelu</button>
         <div class="chips">${STOCK_FILTERS.map(([k, l]) => `<button class="chip" data-sfilter="${k}" aria-pressed="${state.stockFilter === k}">${l}<b>${counts[k]}</b></button>`).join("")}</div>
       </div><div id="stockList"></div>`;
@@ -582,16 +583,16 @@ table.preview tr.bad td { color: var(--st-cancel); }
     const rows = state.stock.filter(stockMatches).sort((a, b) => (a.arrived || "9").localeCompare(b.arrived || "9"));
     if (!rows.length) { el.innerHTML = `<div class="empty"><h3>Nič sa nenašlo</h3><p>Skúste iný filter alebo hľadaný výraz.</p></div>`; return; }
     el.innerHTML = `<div class="table-scroll"><table class="stock"><thead><tr>
-        <th>Model</th><th>Farba</th><th>VIN</th><th>Na sklade od</th><th class="num">Cena</th><th>Stav</th><th>Zákazník / odovzdanie</th>
+        <th>Model</th><th>Exteriér</th><th>Interiér</th><th>VIN</th><th>Na sklade od</th><th>Stav</th><th>Zákazník / odovzdanie</th>
       </tr></thead><tbody>${rows.map(v => {
         const st = STOCK_STATUS[v.status], days = daysSince(v.arrived);
         const ho = v.handoverId ? state.bookings.find(b => b.id === v.handoverId && b.status !== "cancelled") : null;
         return `<tr data-stock="${esc(v.id)}">
           <td><div class="model">${esc(v.model)}${powertrain(v.model) ? ` <span class="ptag">${powertrain(v.model)}</span>` : ""}</div>${v.trim ? `<div class="hint">${esc(v.trim)}</div>` : ""}</td>
-          <td>${esc(v.color)}</td>
-          <td class="vin">${esc(v.vin) || "—"}${v.reg ? `<div style="margin-top:4px"><span class="plate">${esc(v.reg)}</span></div>` : ""}</td>
+          <td>${esc(v.color) || "—"}</td>
+          <td>${esc(v.interior) || "—"}</td>
+          <td class="vin">${esc(v.vin) || "—"}</td>
           <td>${v.arrived ? shortDate(parseIso(v.arrived)) + " " + parseIso(v.arrived).getFullYear() + (v.arrived > iso(new Date()) ? `<div class="hint">ešte nedorazilo</div>` : `<div class="age ${days > 90 && v.status === "stock" ? "old" : "hint"}">${days} ${daysWord(days)}</div>`) : "—"}</td>
-          <td class="num">${v.price ? eur.format(v.price) : "—"}</td>
           <td><span class="pill" style="--stc:${st.color}">${st.label}</span></td>
           <td>${v.customer ? esc(v.customer) : ""}${ho ? `<div><button class="linkbtn" data-openho="${esc(ho.id)}">Odovzdanie ${SHORT_DAYS[parseIso(ho.date).getDay()]} ${shortDate(parseIso(ho.date))} ${esc(ho.start)}</button></div>` : (v.status !== "delivered" && state.canWrite ? `<div><button class="linkbtn" data-planstock="${esc(v.id)}">Naplánovať odovzdanie</button></div>` : "")}</td>
         </tr>`;
@@ -600,14 +601,14 @@ table.preview tr.bad td { color: var(--st-cancel); }
 
   function openStock(id) {
     const v = id ? stockById(id) : null;
-    const draft = v ? { ...v } : { id: null, model: "", trim: "", color: "", vin: "", reg: "", arrived: iso(new Date()), price: "", status: "stock", customer: "", notes: "", handoverId: "" };
+    const draft = v ? { ...v } : { id: null, model: "", trim: "", color: "", interior: "", vin: "", arrived: iso(new Date()), status: "stock", customer: "", notes: "", handoverId: "" };
     state.sheet = { mode: "stockEdit", draft, errors: [], confirmDelete: false };
     renderSheet();
   }
   function readStockForm() {
     const d = state.sheet.draft, v = id => $(id).value;
-    d.model = v("s-modelsel"); d.trim = v("s-trim"); d.color = v("s-color"); d.vin = v("s-vin").toUpperCase().replace(/\s+/g, "");
-    d.reg = v("s-reg").toUpperCase(); d.arrived = v("s-arrived"); d.price = v("s-price"); d.status = v("s-status");
+    d.model = v("s-modelsel"); d.trim = v("s-trim"); d.color = v("s-color"); d.interior = v("s-interior"); d.vin = v("s-vin").toUpperCase().replace(/\s+/g, "");
+    d.arrived = v("s-arrived"); d.status = v("s-status");
     d.customer = v("s-customer"); d.notes = v("s-notes");
   }
   function checkStock(d) {
@@ -616,7 +617,6 @@ table.preview tr.bad td { color: var(--st-cancel); }
     if (d.vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(d.vin)) errs.push("VIN musí mať 17 znakov (bez písmen I, O, Q).");
     const dup = d.vin && state.stock.find(v => v.id !== d.id && v.vin === d.vin);
     if (dup) errs.push("Vozidlo s týmto VIN už v zozname je: " + dup.model + ".");
-    if (d.price !== "" && !(Number(String(d.price).replace(",", ".")) >= 0)) errs.push("Cena musí byť číslo.");
     return errs;
   }
   function stockSheetHtml(s) {
@@ -632,11 +632,10 @@ table.preview tr.bad td { color: var(--st-cancel); }
             ${d.model && !BYD_MODELS.includes(d.model) ? `<option value="${esc(d.model)}" selected>${esc(d.model)} (mimo zoznamu)</option>` : ""}
           </select></div>
         <div class="field"><label for="s-trim">Výbava / verzia</label><input id="s-trim" value="${esc(d.trim)}" autocomplete="off" placeholder="napr. Comfort"></div>
-        <div class="field"><label for="s-color">Farba</label><input id="s-color" value="${esc(d.color)}" autocomplete="off"></div>
+        <div class="field"><label for="s-color">Farba exteriér</label><input id="s-color" value="${esc(d.color)}" autocomplete="off" placeholder="napr. Time Grey"></div>
+        <div class="field"><label for="s-interior">Farba interiér</label><input id="s-interior" value="${esc(d.interior)}" autocomplete="off" placeholder="napr. Beige"></div>
         <div class="field"><label for="s-vin">VIN</label><input id="s-vin" value="${esc(d.vin)}" maxlength="17" autocomplete="off" style="text-transform:uppercase;font-family:var(--font-mono)"></div>
-        <div class="field"><label for="s-reg">EČV</label><input id="s-reg" value="${esc(d.reg)}" autocomplete="off" style="text-transform:uppercase"></div>
         <div class="field"><label for="s-arrived">Na sklade od</label><input id="s-arrived" type="date" value="${esc(d.arrived)}"></div>
-        <div class="field"><label for="s-price">Cena (€)</label><input id="s-price" inputmode="decimal" value="${esc(d.price)}" autocomplete="off"></div>
         <div class="field"><label for="s-status">Stav</label><select id="s-status">${Object.entries(STOCK_STATUS).map(([k, v]) => `<option value="${k}" ${d.status === k ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>
         <div class="field"><label for="s-customer">Zákazník</label><input id="s-customer" value="${esc(d.customer)}" autocomplete="off" placeholder="pri rezervácii / predaji"></div>
         <div class="field full"><label for="s-notes">Poznámky</label><textarea id="s-notes" placeholder="Umiestnenie, príslušenstvo, poškodenia…">${esc(d.notes)}</textarea></div>
@@ -651,16 +650,14 @@ table.preview tr.bad td { color: var(--st-cancel); }
   const IMPORT_COLS = [
     ["model", "Model", ["model", "vozidlo", "typ", "typvozidla"]],
     ["trim", "Výbava", ["vybava", "verzia", "trim", "vybavaverzia", "version"]],
-    ["color", "Farba", ["farba", "color", "farbakaroserie", "lak", "externalcolor", "exteriorcolor"]],
+    ["color", "Farba exteriér", ["farba", "color", "farbakaroserie", "lak", "externalcolor", "exteriorcolor"]],
+    ["interior", "Farba interiér", ["internalcolor", "interiorcolor", "interier", "farbainterieru", "farbainterier"]],
     ["vin", "VIN", ["vin", "vinkod", "cislopodvozku", "podvozok", "vinnumber"]],
-    ["reg", "EČV", ["ecv", "spz", "evidencnecislo"]],
     ["arrived", "Na sklade od", ["naskladeod", "datumprijatia", "prijate", "naskladnenie", "datumnaskladnenia", "datum", "estimatedgateindate", "gateindate", "datumprichodu"]],
-    ["price", "Cena", ["cena", "cenasdph", "cenaeur", "price"]],
     ["status", "Stav", ["stav", "status"]],
     ["customer", "Zákazník", ["zakaznik", "customer", "meno"]],
     ["notes", "Poznámky", ["poznamky", "poznamka", "notes", "orderremark", "vehicleremark"]],
     // Extra columns of the BYD "Inbound Vehicle List"; they fill status, customer and notes.
-    ["interior", "Interiér", ["internalcolor", "interiorcolor", "interier", "farbainterieru"], true],
     ["seller", "Predajca", ["predajcapobockasklad", "predajca", "seller"], true],
     ["client", "Klient", ["klientpobockasklad", "klient"], true],
     ["order", "Číslo dodávky", ["stockmovementnumber"], true],
@@ -705,12 +702,12 @@ table.preview tr.bad td { color: var(--st-cancel); }
       if (r.every(c => String(c ?? "").trim() === "")) return;
       const errors = [];
       const d = { model: String(get("model") ?? "").trim(), trim: String(get("trim") ?? "").trim(), color: String(get("color") ?? "").trim(),
-        vin: String(get("vin") ?? "").toUpperCase().replace(/\s+/g, ""), reg: String(get("reg") ?? "").toUpperCase().trim(),
+        vin: String(get("vin") ?? "").toUpperCase().replace(/\s+/g, ""), interior: String(get("interior") ?? "").trim(),
         customer: String(get("customer") ?? "").trim(), notes: "" };
       if (d.model && !/^byd\b/i.test(d.model)) d.model = "BYD " + d.model;
       d.model = canonicalModel(d.model);
       const txt = key => String(get(key) ?? "").trim();
-      const client = txt("client"), seller = txt("seller"), interior = txt("interior"), order = txt("order");
+      const client = txt("client"), seller = txt("seller"), order = txt("order");
       let derived = "";
       if (client) {
         const ck = normKey(client);
@@ -720,7 +717,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
         else { derived = "sold"; if (!d.customer) d.customer = client; }
       }
       const remarks = notesIdx.map(i => String(r[i] ?? "").trim()).filter(Boolean);
-      d.notes = [...remarks, interior && "Interiér: " + interior, seller && !normKey(seller).startsWith("sklad") && "Predajca: " + seller,
+      d.notes = [...remarks, seller && !normKey(seller).startsWith("sklad") && "Predajca: " + seller,
         client && derived !== "sold" && /rezerv/i.test(client) && "Klient: " + client, order && "Dodávka: " + order].filter(Boolean).join(" · ");
       if (!d.model) errors.push("chýba model");
       else if (!BYD_MODELS.includes(d.model)) errors.push("model nie je v zozname");
@@ -728,7 +725,6 @@ table.preview tr.bad td { color: var(--st-cancel); }
       if (d.vin && seen.has(d.vin)) errors.push("VIN je v súbore dvakrát");
       if (d.vin) seen.add(d.vin);
       const a = toIsoDate(get("arrived")); if (a === null) errors.push("nečitateľný dátum"); else d.arrived = a;
-      const p = toPrice(get("price")); if (p === null) errors.push("nečitateľná cena"); else d.price = p;
       const st = toStatus(get("status")); if (st === null) errors.push("neznámy stav"); else if (st) d.status = st; else if (derived) d.status = derived;
       const existing = d.vin ? byVin.get(d.vin) : null;
       out.rows.push({ line: hi + k + 2, data: d, existing, action: errors.length ? "error" : (existing ? "update" : "new"), errors });
@@ -788,12 +784,11 @@ table.preview tr.bad td { color: var(--st-cancel); }
       ${s.error ? `<div class="err">${esc(s.error)}</div>` : ""}
       ${p && p.rows.length && !s.error ? `
         <div class="importstats"><span class="pill" style="--stc:var(--st-ready)">Nové: ${nNew}</span><span class="pill" style="--stc:var(--st-scheduled)">Aktualizované: ${nUpd}</span>${nErr ? `<span class="pill" style="--stc:var(--st-cancel)">S chybou (vynechajú sa): ${nErr}</span>` : ""}</div>
-        <div class="table-scroll" style="margin:0"><table class="preview"><thead><tr><th>Riadok</th><th>Akcia</th><th>Model</th><th>Farba</th><th>VIN</th><th>Na sklade od</th><th>Cena</th></tr></thead><tbody>
+        <div class="table-scroll" style="margin:0"><table class="preview"><thead><tr><th>Riadok</th><th>Akcia</th><th>Model</th><th>Exteriér</th><th>Interiér</th><th>VIN</th><th>Na sklade od</th></tr></thead><tbody>
           ${p.rows.slice(0, 300).map(r => `<tr class="${r.action === "error" ? "bad" : ""}"><td>${r.line}</td>
             <td>${r.action === "new" ? "Pridať" : r.action === "update" ? "Aktualizovať" : esc(r.errors.join(", "))}</td>
-            <td>${esc(r.data.model)}${r.data.trim ? " " + esc(r.data.trim) : ""}</td><td>${esc(r.data.color)}</td>
-            <td style="font-family:var(--font-mono)">${esc(r.data.vin)}</td><td>${r.data.arrived ? shortDate(parseIso(r.data.arrived)) + " " + r.data.arrived.slice(0, 4) : ""}</td>
-            <td style="text-align:right;white-space:nowrap">${typeof r.data.price === "number" ? eur.format(r.data.price) : ""}</td></tr>`).join("")}
+            <td>${esc(r.data.model)}${r.data.trim ? " " + esc(r.data.trim) : ""}</td><td>${esc(r.data.color)}</td><td>${esc(r.data.interior)}</td>
+            <td style="font-family:var(--font-mono)">${esc(r.data.vin)}</td><td>${r.data.arrived ? shortDate(parseIso(r.data.arrived)) + " " + r.data.arrived.slice(0, 4) : ""}</td></tr>`).join("")}
         </tbody></table></div>
         ${p.rows.length > 300 ? `<div class="hint">Zobrazených prvých 300 z ${p.rows.length} riadkov.</div>` : ""}
         <div class="actions"><button class="btn primary" data-doimport ${ok.length && !s.running && state.canWrite ? "" : "disabled"}>${s.running ? esc(s.running) : "Nahrať " + ok.length + " " + (ok.length === 1 ? "vozidlo" : ok.length >= 2 && ok.length <= 4 ? "vozidlá" : "vozidiel")}</button>
@@ -813,8 +808,8 @@ table.preview tr.bad td { color: var(--st-cancel); }
           if (r.existing.handoverId) delete patch.status; // a vehicle with a planned handover keeps its status
           await stockCol.doc(r.existing.id).update({ ...patch, updatedAt: now });
         } else {
-          await stockCol.doc().set({ model: d.model, trim: d.trim, color: d.color, vin: d.vin, reg: d.reg, arrived: d.arrived || iso(new Date()),
-            price: typeof d.price === "number" ? d.price : null, status: d.status || "stock", customer: d.customer, notes: d.notes, handoverId: "", createdAt: now, updatedAt: now });
+          await stockCol.doc().set({ model: d.model, trim: d.trim, color: d.color, interior: d.interior, vin: d.vin, arrived: d.arrived || iso(new Date()),
+            status: d.status || "stock", customer: d.customer, notes: d.notes, handoverId: "", createdAt: now, updatedAt: now });
         }
         done++;
       } catch (e) {
@@ -828,9 +823,9 @@ table.preview tr.bad td { color: var(--st-cancel); }
   async function saveTemplate() {
     try {
       const XLSX = await loadXlsx();
-      const ws = XLSX.utils.aoa_to_sheet([IMPORT_COLS.map(c => c[1]),
-        ["BYD Seal U DM-i", "Comfort", "Biela", "LGXCE4CB0R0000000", "", "1.8.2026", 35990, "Na sklade", "", "Príklad – tento riadok zmažte"]]);
-      ws["!cols"] = IMPORT_COLS.map(([k]) => ({ wch: k === "vin" ? 20 : k === "notes" ? 30 : 16 }));
+      const ws = XLSX.utils.aoa_to_sheet([IMPORT_COLS.filter(c => !c[3]).map(c => c[1]),
+        IMPORT_COLS.filter(c => !c[3]).map(([k]) => ({ model: "BYD Seal U DM-i", trim: "Comfort", color: "Time Grey", vin: "LGXCE4CB0R0000000", arrived: "1.8.2026", status: "Na sklade", customer: "", notes: "Príklad – tento riadok zmažte", interior: "Beige" })[k] ?? "")]);
+      ws["!cols"] = IMPORT_COLS.filter(c => !c[3]).map(([k]) => ({ wch: k === "vin" ? 20 : k === "notes" ? 30 : 16 }));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Sklad");
       const data = XLSX.write(wb, { bookType: "xlsx", type: "array" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -854,10 +849,10 @@ table.preview tr.bad td { color: var(--st-cancel); }
     const starts = validStarts(d, DEFAULT_DURATION);
     let s = startMin != null ? startMin : starts[0];
     if (!starts.includes(s)) s = starts.filter(x => x <= s).pop() ?? starts[0];
-    const draft = { id: null, customer: "", phone: "", vehicle: "", reg: "", exec: "", date: d, start: fmtMin(s), duration: DEFAULT_DURATION, bay: bay || 1, notes: "", status: "scheduled", checklist: {} };
+    const draft = { id: null, customer: "", vehicle: "", exec: "", date: d, start: fmtMin(s), duration: DEFAULT_DURATION, bay: bay || 1, notes: "", status: "scheduled", checklist: {} };
     if (!bay) draft.bay = freeBayFor(draft, state.bookings);
     const sv = state.pickStockId && stockById(state.pickStockId);
-    if (sv) { draft.stockId = sv.id; draft.vehicle = vehicleName(sv); draft.reg = sv.reg || ""; draft.customer = sv.customer || ""; }
+    if (sv) { draft.stockId = sv.id; draft.customer = sv.customer || ""; }
     state.pickStockId = "";
     state.sheet = { mode: "edit", draft, errors: [] };
     renderSheet();
@@ -881,15 +876,12 @@ table.preview tr.bad td { color: var(--st-cancel); }
       inner = `<div class="sheet-head"><h2>${d.id ? "Upraviť odovzdanie" : "Nové odovzdanie"}</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
       <form id="bookForm" class="form" novalidate>
         <div class="field full"><label for="f-customer">Meno zákazníka</label><input id="f-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
-        <div class="field"><label for="f-phone">Telefón</label><input id="f-phone" value="${esc(d.phone)}" inputmode="tel" autocomplete="off"></div>
-        <div class="field"><label for="f-exec">Predajca</label><input id="f-exec" value="${esc(d.exec)}" autocomplete="off"></div>
+        <div class="field full"><label for="f-exec">Predajca</label><input id="f-exec" value="${esc(d.exec)}" autocomplete="off"></div>
         <div class="field full"><label for="f-stock">Vozidlo zo skladu</label><select id="f-stock">
-          <option value="">— vybrať zo skladu (nepovinné) —</option>
+          <option value="">— vyberte vozidlo —</option>
           ${state.stock.filter(v => v.id === d.stockId || (v.status !== "delivered" && (!v.handoverId || v.handoverId === d.id || !state.bookings.some(b => b.id === v.handoverId && b.status !== "cancelled"))))
             .map(v => `<option value="${esc(v.id)}" ${v.id === d.stockId ? "selected" : ""}>${esc(vehicleName(v))}${v.vin ? " · VIN …" + esc(v.vin.slice(-6)) : ""} (${STOCK_STATUS[v.status].label})</option>`).join("")}
-        </select></div>
-        <div class="field"><label for="f-vehicle">Vozidlo</label><input id="f-vehicle" value="${esc(d.vehicle)}" placeholder="napr. BYD Seal U DM-i" autocomplete="off"></div>
-        <div class="field"><label for="f-reg">EČV</label><input id="f-reg" value="${esc(d.reg)}" autocomplete="off" style="text-transform:uppercase"></div>
+        </select>${state.stock.length ? (stockById(d.stockId) ? `<span class="hint">${esc(colorsOf(stockById(d.stockId)))}${stockById(d.stockId).vin ? " · VIN " + esc(stockById(d.stockId).vin) : ""}</span>` : "") : `<span class="hint">Sklad je prázdny. Najprv pridajte vozidlo v záložke Sklad.</span>`}</div>
         <div class="field"><label for="f-date">Dátum</label><input id="f-date" type="date" value="${esc(d.date)}"></div>
         <div class="field"><label for="f-duration">Dĺžka</label><select id="f-duration">${DURATIONS.map(m => `<option value="${m}" ${m === d.duration ? "selected" : ""}>${m === 90 ? "1 h 30 min (štandard)" : (m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min")}</option>`).join("")}</select></div>
         <div class="field"><label for="f-start">Čas</label><select id="f-start" ${h ? "" : "disabled"}>${startOptions(d)}</select></div>
@@ -911,13 +903,13 @@ table.preview tr.bad td { color: var(--st-cancel); }
       const dis = state.canWrite ? "" : "disabled";
       const flow = { scheduled: [["ready", "Auto je pripravené"]], ready: [["progress", "Začať odovzdanie"]], progress: [["done", "Dokončiť odovzdanie"]], done: [["progress", "Znovu otvoriť"]], cancelled: [["scheduled", "Obnoviť termín"]] }[b.status] || [];
       inner = `<div class="sheet-head"><h2>${esc(b.customer)}</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="pill" style="--stc:${st.color}">${st.label}</span>${b.reg ? `<span class="plate">${esc(b.reg)}</span>` : ""}<span class="progtxt">Hotové úkony: ${p}/${CHECK_KEYS.length}</span></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="pill" style="--stc:${st.color}">${st.label}</span><span class="progtxt">Hotové úkony: ${p}/${CHECK_KEYS.length}</span></div>
       <dl class="facts">
         <dt>Termín</dt><dd>${DAY_NAMES[parseIso(b.date).getDay()]} ${shortDate(parseIso(b.date))}, ${esc(b.start)}–${fmtMin(toMin(b.start) + b.duration)}</dd>
         ${BAYS > 1 ? `<dt>Miesto</dt><dd>Miesto ${esc(b.bay)}</dd>` : ""}
-        ${b.vehicle ? `<dt>Vozidlo</dt><dd>${esc(b.vehicle)}</dd>` : ""}
-        ${sv ? `<dt>Zo skladu</dt><dd>${sv.vin ? `<span class="vin" style="font-family:var(--font-mono)">${esc(sv.vin)}</span> · ` : ""}<button class="linkbtn" data-openstock="${esc(sv.id)}">Otvoriť kartu vozidla</button></dd>` : ""}
-        ${b.phone ? `<dt>Telefón</dt><dd>${esc(b.phone)}</dd>` : ""}
+        ${sv ? `<dt>Vozidlo</dt><dd>${esc(sv.model)}${sv.trim ? " " + esc(sv.trim) : ""}</dd>
+        ${colorsOf(sv) ? `<dt>Farba</dt><dd>${esc(colorsOf(sv))}</dd>` : ""}
+        <dt>VIN</dt><dd><span style="font-family:var(--font-mono)">${esc(sv.vin) || "—"}</span> · <button class="linkbtn" data-openstock="${esc(sv.id)}">Otvoriť kartu vozidla</button></dd>` : (b.vehicle ? `<dt>Vozidlo</dt><dd>${esc(b.vehicle)}</dd>` : "")}
         ${b.exec ? `<dt>Predajca</dt><dd>${esc(b.exec)}</dd>` : ""}
         ${b.notes ? `<dt>Poznámky</dt><dd style="white-space:pre-wrap">${esc(b.notes)}</dd>` : ""}
       </dl>
@@ -947,8 +939,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
 
   function readForm() {
     const d = state.sheet.draft, v = id => $(id).value;
-    d.customer = v("f-customer"); d.phone = v("f-phone"); d.exec = v("f-exec");
-    d.vehicle = v("f-vehicle"); d.reg = v("f-reg").toUpperCase(); d.date = v("f-date");
+    d.customer = v("f-customer"); d.exec = v("f-exec"); d.date = v("f-date");
     d.duration = Number(v("f-duration")); d.start = v("f-start") || d.start; d.bay = Number(v("f-bay")); d.notes = v("f-notes");
     d.stockId = v("f-stock");
   }
@@ -1111,7 +1102,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
       readForm();
       if (e.target.id === "f-stock") {
         const sv = stockById(s.draft.stockId);
-        if (sv) { s.draft.vehicle = vehicleName(sv); if (sv.reg) s.draft.reg = sv.reg; if (!s.draft.customer && sv.customer) s.draft.customer = sv.customer; }
+        if (sv && !s.draft.customer && sv.customer) s.draft.customer = sv.customer;
         renderSheet();
       }
       if (e.target.id === "f-date" || e.target.id === "f-duration") renderSheet();
@@ -1133,8 +1124,8 @@ table.preview tr.bad td { color: var(--st-cancel); }
       const d = s.draft;
       s.errors = checkStock(d);
       if (s.errors.length) { renderSheet(); return; }
-      const body = { model: canonicalModel(d.model), trim: d.trim.trim(), color: d.color.trim(), vin: d.vin, reg: d.reg.trim(), arrived: d.arrived,
-        price: d.price === "" ? null : Number(String(d.price).replace(",", ".")), status: d.status, customer: d.customer.trim(), notes: d.notes.trim(),
+      const body = { model: canonicalModel(d.model), trim: d.trim.trim(), color: d.color.trim(), interior: d.interior.trim(), vin: d.vin, arrived: d.arrived,
+        status: d.status, customer: d.customer.trim(), notes: d.notes.trim(),
         handoverId: d.handoverId || "", updatedAt: new Date().toISOString() };
       try {
         if (d.id) { await stockCol.doc(d.id).set({ ...body, createdAt: d.createdAt || body.updatedAt }); toast("Zmeny uložené"); }
@@ -1147,8 +1138,11 @@ table.preview tr.bad td { color: var(--st-cancel); }
     readForm();
     const d = s.draft;
     s.errors = checkBooking(d, state.bookings);
+    const chosen = stockById(d.stockId);
+    if (!chosen) s.errors.unshift("Vyberte vozidlo zo skladu.");
     if (s.errors.length) { renderSheet(); return; }
-    const body = { customer: d.customer.trim(), phone: d.phone.trim(), vehicle: d.vehicle.trim(), reg: d.reg.trim(), exec: d.exec.trim(),
+    d.vehicle = vehicleName(chosen);
+    const body = { customer: d.customer.trim(), vehicle: d.vehicle, exec: d.exec.trim(),
       date: d.date, start: d.start, duration: d.duration, bay: d.bay, notes: d.notes.trim(), status: d.status || "scheduled",
       checklist: d.checklist || {}, stockId: d.stockId || "", updatedAt: new Date().toISOString() };
     const prevStock = d.id ? ((state.bookings.find(x => x.id === d.id) || {}).stockId || "") : "";
@@ -1195,8 +1189,8 @@ table.preview tr.bad td { color: var(--st-cancel); }
     unsubs.push(stockCol.onSnapshot(snap => {
       state.stock = snap.docs.map(d => {
         const x = d.data() || {};
-        return { id: d.id, model: String(x.model || "Bez modelu"), trim: String(x.trim || ""), color: String(x.color || ""), vin: String(x.vin || ""),
-          reg: String(x.reg || ""), arrived: /^\d{4}-\d\d-\d\d$/.test(x.arrived) ? x.arrived : "", price: typeof x.price === "number" ? x.price : "",
+        return { id: d.id, model: String(x.model || "Bez modelu"), trim: String(x.trim || ""), color: String(x.color || ""), interior: String(x.interior || ""), vin: String(x.vin || ""),
+          arrived: /^\d{4}-\d\d-\d\d$/.test(x.arrived) ? x.arrived : "",
           status: STOCK_STATUS[x.status] ? x.status : "stock", customer: String(x.customer || ""), notes: String(x.notes || ""),
           handoverId: String(x.handoverId || ""), createdAt: x.createdAt };
       });
