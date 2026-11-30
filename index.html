@@ -1,0 +1,1331 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.45 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<title>BYD odovzdanie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: sticky toolbar, summary strip, then a time-to-scale week board (Mon–Sat) or a day agenda; booking sheet slides over. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --sunken: #e8ecf2;
+  --ink: #142033;
+  --muted: #5b6678;
+  --line: #d5dbe5;
+  --accent: #e8590c;
+  --accent-ink: #ffffff;
+  --closed: #e2e6ed;
+  --plate: #f7d117;
+  --plate-ink: #111111;
+  --st-scheduled: #2f6fdb;
+  --st-ready: #1f8a54;
+  --st-progress: #c77700;
+  --st-done: #6b7585;
+  --st-cancel: #c0392b;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --ppm: 1.1px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141c; --surface: #18202c; --sunken: #121922; --ink: #e6ebf2; --muted: #98a3b5;
+    --line: #2a3443; --accent: #ff7a33; --accent-ink: #1a0d04; --closed: #1c2430;
+    --plate: #e9c50f; --plate-ink: #111111;
+    --st-scheduled: #6a9cf0; --st-ready: #4cc188; --st-progress: #f0a73a; --st-done: #8a94a5; --st-cancel: #ef6b5c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141c; --surface: #18202c; --sunken: #121922; --ink: #e6ebf2; --muted: #98a3b5;
+  --line: #2a3443; --accent: #ff7a33; --accent-ink: #1a0d04; --closed: #1c2430;
+  --plate: #e9c50f; --plate-ink: #111111;
+  --st-scheduled: #6a9cf0; --st-ready: #4cc188; --st-progress: #f0a73a; --st-done: #8a94a5; --st-cancel: #ef6b5c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1280px; margin: 0 auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+
+/* Toolbar */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding-block: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+.brand-mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+.brand h1 { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+.brand small { display: block; color: var(--muted); font-size: 12px; font-family: var(--font-body); font-weight: 400; }
+.group { display: flex; align-items: center; gap: 6px; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 12px; font-weight: 500; }
+.btn:hover { border-color: var(--muted); }
+.btn.icon { padding: 7px 10px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.danger { color: var(--st-cancel); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 7px 12px; font-weight: 500; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.range { font-family: var(--font-display); font-weight: 600; font-size: 15px; min-width: 150px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Summary strip */
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; padding-block: 16px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.stat .value { font-family: var(--font-display); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat .sub { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.openpill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sunken); }
+.openpill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--st-done); }
+.openpill.open::before { background: var(--st-ready); }
+
+.notice { margin-top: 4px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--sunken); color: var(--muted); }
+
+/* Week board */
+.board-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 32px; }
+.board { display: grid; grid-template-columns: 56px repeat(6, minmax(150px, 1fr)); min-width: 960px; }
+.dayhead { position: sticky; top: 0; padding: 10px 10px 8px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--surface); }
+.dayhead .dn { font-family: var(--font-display); font-weight: 700; font-size: 14px; }
+.dayhead .dd { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dayhead .hrs { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.dayhead.today .dn { color: var(--accent); }
+.corner { border-bottom: 1px solid var(--line); }
+.times { position: relative; }
+.times span { position: absolute; right: 8px; transform: translateY(-50%); font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.col { position: relative; border-left: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(60 * var(--ppm))); cursor: copy; }
+.col.past { background-color: color-mix(in srgb, var(--sunken) 55%, transparent); }
+.closedzone { position: absolute; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--closed) 0 6px, transparent 6px 12px); border-top: 2px solid var(--line); cursor: not-allowed; display: grid; place-items: center; color: var(--muted); font-size: 12px; font-weight: 600; }
+.closedzone span { background: var(--surface); padding: 2px 8px; border-radius: 6px; }
+.baylabels { position: absolute; top: 2px; left: 0; right: 0; display: flex; pointer-events: none; }
+.baylabels span { flex: 1; text-align: center; font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 3; pointer-events: none; }
+.nowline::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+/* Stock list */
+.stocktools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.stocktools input { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); flex: 1 1 240px; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.chip b { font-variant-numeric: tabular-nums; margin-left: 4px; }
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 32px; }
+table.stock { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 13.5px; }
+table.stock th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.stock td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.stock tr:last-child td { border-bottom: 0; }
+table.stock tbody tr { cursor: pointer; }
+table.stock tbody tr:hover td { background: var(--sunken); }
+table.stock .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.stock .vin { font-family: var(--font-mono); font-size: 12px; letter-spacing: .02em; white-space: nowrap; }
+table.stock .model { font-weight: 600; }
+.ptag { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 1px 6px; border-radius: 4px; background: var(--sunken); color: var(--muted); vertical-align: 1px; }
+.age { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.age.old { color: var(--st-cancel); font-weight: 600; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--st-scheduled); font-weight: 600; text-align: left; }
+.linkbtn:hover { text-decoration: underline; }
+.sheet.wide { width: min(860px, 100%); }
+.dropzone { border: 2px dashed var(--line); border-radius: 12px; padding: 22px 16px; text-align: center; background: var(--bg); display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.dropzone.over { border-color: var(--accent); }
+.collist { display: flex; flex-wrap: wrap; gap: 6px; }
+.collist code { font-family: var(--font-mono); font-size: 12px; background: var(--sunken); padding: 2px 7px; border-radius: 5px; }
+.importstats { display: flex; flex-wrap: wrap; gap: 8px; }
+table.preview { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 12.5px; }
+table.preview th, table.preview td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.preview th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+table.preview tr.bad td { color: var(--st-cancel); }
+.login { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: grid; place-items: center; padding: 16px; }
+.login-card { width: min(380px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.login-form { display: flex; flex-direction: column; gap: 14px; }
+.login-card .field input { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; background: var(--bg); width: 100%; }
+.pickbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; margin-bottom: 12px; border-radius: 10px; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.pickbar strong { font-family: var(--font-display); font-size: 15px; }
+.pickbar .hint { flex: 1 1 220px; }
+.picking .col:not(.past):hover { background-color: color-mix(in srgb, var(--accent) 6%, transparent); }
+.ghost { position: absolute; z-index: 4; pointer-events: none; border-radius: 7px; border: 2px dashed var(--st-ready); background: color-mix(in srgb, var(--st-ready) 16%, transparent); font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--st-ready); padding: 4px 6px; }
+.ghost.bad { border-color: var(--st-cancel); background: color-mix(in srgb, var(--st-cancel) 12%, transparent); color: var(--st-cancel); }
+.card { position: absolute; z-index: 2; border-radius: 7px; padding: 5px 7px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--stc, var(--st-scheduled)); box-shadow: 0 1px 2px rgb(0 0 0 / .08); overflow: hidden; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.card:hover { box-shadow: 0 3px 10px rgb(0 0 0 / .14); }
+.card .t { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+.card .c { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .v { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.cancelled { opacity: .55; }
+.card.cancelled .c { text-decoration: line-through; }
+.minibar { height: 3px; border-radius: 2px; background: var(--sunken); margin-top: auto; }
+.minibar i { display: block; height: 100%; border-radius: 2px; background: var(--stc, var(--st-scheduled)); }
+
+/* Day agenda */
+.daylist { display: flex; flex-direction: column; gap: 10px; margin-bottom: 32px; }
+.dayhours { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.row { display: grid; grid-template-columns: 92px 1fr auto; gap: 14px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--stc); border-radius: 10px; padding: 12px 14px; text-align: left; width: 100%; }
+.row:hover { border-color: var(--muted); border-left-color: var(--stc); }
+.row .time { font-family: var(--font-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+.row .time small { display: block; color: var(--muted); font-weight: 500; }
+.row .main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.row .who { font-weight: 600; font-size: 15px; }
+.row .meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.row .right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 110px; }
+.prog { width: 110px; height: 5px; border-radius: 3px; background: var(--sunken); }
+.prog i { display: block; height: 100%; border-radius: 3px; background: var(--stc); }
+.progtxt { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.empty { text-align: center; padding: 40px 16px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); background: var(--surface); }
+.empty h3 { color: var(--ink); font-size: 17px; margin-bottom: 6px; }
+.empty p { margin: 0 auto 14px; max-width: 46ch; }
+@media (max-width: 560px) {
+  .row { grid-template-columns: 70px 1fr; }
+  .row .right { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; min-width: 0; }
+}
+
+.plate { font-family: var(--font-mono); font-weight: 600; font-size: 11.5px; letter-spacing: .06em; background: var(--plate); color: var(--plate-ink); border-radius: 3px; padding: 0 5px; border: 1px solid rgb(0 0 0 / .25); text-transform: uppercase; }
+.pill { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; color: var(--stc); background: color-mix(in srgb, var(--stc) 14%, transparent); white-space: nowrap; }
+
+/* Sheet */
+.overlay { position: fixed; inset: 0; z-index: 20; background: rgb(8 12 20 / .45); display: flex; justify-content: flex-end; }
+.sheet { width: min(520px, 100%); height: 100%; background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 18px) max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 24px) 20px; display: flex; flex-direction: column; gap: 18px; }
+.sheet-head { display: flex; align-items: flex-start; gap: 12px; }
+.sheet-head h2 { font-size: 20px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form .full { grid-column: 1 / -1; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.field input, .field select, .field textarea { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); width: 100%; }
+.field textarea { min-height: 70px; resize: vertical; }
+.hint { font-size: 12px; color: var(--muted); }
+.err { color: var(--st-cancel); font-size: 13px; font-weight: 500; }
+@media (max-width: 440px) { .form { grid-template-columns: 1fr; } }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13.5px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.section-title { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; font-family: var(--font-body); margin-bottom: 8px; }
+.checks { display: flex; flex-direction: column; gap: 14px; }
+.checkgroup ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.checkgroup label { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 7px; cursor: pointer; }
+.checkgroup label:hover { background: var(--sunken); }
+.checkgroup input { width: 17px; height: 17px; accent-color: var(--st-ready); }
+.checkgroup input:checked + span { color: var(--muted); text-decoration: line-through; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--st-cancel); border-radius: 8px; }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px; z-index: 30; font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet { animation: slide .18s ease-out; }
+  @keyframes slide { from { transform: translateX(24px); opacity: .6; } }
+}
+</style>
+
+<header class="bar">
+  <div class="wrap">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="m16 7 3 3"/><path d="m18 5 2 2"/></svg>
+      </div>
+      <div><h1>BYD odovzdanie</h1><small>Po–Pi 09:00–18:00 · So 09:00–15:00 · Ne zatvorené</small></div>
+    </div>
+    <div class="group" id="navGroup">
+      <button class="btn icon" id="prev" aria-label="Predchádzajúci">‹</button>
+      <button class="btn" id="today">Dnes</button>
+      <button class="btn icon" id="next" aria-label="Nasledujúci">›</button>
+      <div class="range" id="range"></div>
+    </div>
+    <div class="seg" role="group" aria-label="Zobrazenie">
+      <button id="vWeek" aria-pressed="true">Týždeň</button>
+      <button id="vDay" aria-pressed="false">Deň</button>
+      <button id="vStock" aria-pressed="false">Sklad</button>
+    </div>
+    <button class="btn primary" id="newBtn">+ Nové odovzdanie</button>
+    <div class="group" id="userBox" hidden><span class="hint" id="userEmail"></span><button class="btn" id="logoutBtn">Odhlásiť</button></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="summary" id="summary"></section>
+  <div id="notice"></div>
+  <section id="view"></section>
+</main>
+
+<div id="login" class="login" hidden>
+  <div class="login-card">
+    <div class="brand"><div class="brand-mark" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="m16 7 3 3"/><path d="m18 5 2 2"/></svg>
+    </div><div><h1>BYD odovzdanie</h1><small id="loginSub">Prihláste sa svojím pracovným e-mailom</small></div></div>
+    <form id="loginForm" class="login-form" novalidate>
+      <div class="field"><label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="l-pass">Heslo</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
+      <button type="submit" class="btn primary" id="loginBtn">Prihlásiť sa</button>
+      <button type="button" class="linkbtn" id="resetBtn">Zabudli ste heslo?</button>
+    </form>
+    <form id="passForm" class="login-form" novalidate hidden>
+      <div class="field"><label for="l-newpass">Nové heslo (aspoň 8 znakov)</label><input id="l-newpass" type="password" autocomplete="new-password" minlength="8" required></div>
+      <button type="submit" class="btn primary" id="passBtn">Uložiť nové heslo</button>
+    </form>
+    <div class="err" id="loginErr"></div>
+  </div>
+</div>
+<div id="sheetRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+(() => {
+  // ---------- Opening hours & rules ----------
+  // getDay(): 0 Sun … 6 Sat. Values are [open, close] in minutes after midnight.
+  const HOURS = { 1: [540, 1080], 2: [540, 1080], 3: [540, 1080], 4: [540, 1080], 5: [540, 1080], 6: [540, 900] };
+  const DAY_START = 540, DAY_END = 1080;       // board spans 09:00–18:00
+  const DEFAULT_DURATION = 90;
+  const DURATIONS = [60, 75, 90, 105, 120, 150];
+  const STEP = 15;
+  const BAYS = 1;
+  const STATUS = {
+    scheduled: { label: "Naplánované", color: "var(--st-scheduled)" },
+    ready: { label: "Auto pripravené", color: "var(--st-ready)" },
+    progress: { label: "Prebieha odovzdanie", color: "var(--st-progress)" },
+    done: { label: "Odovzdané", color: "var(--st-done)" },
+    cancelled: { label: "Zrušené", color: "var(--st-cancel)" },
+  };
+  const CHECKLIST = [
+    { group: "Príprava vozidla", items: [
+      ["pdi", "Predpredajná kontrola (PDI) potvrdená"],
+      ["valet", "Vyčistené zvnútra aj zvonka"],
+      ["fuel", "Batéria nabitá / palivo doplnené"],
+      ["plates", "Tabuľky s EČV namontované"],
+    ]},
+    { group: "Dokumenty", items: [
+      ["payment", "Doplatok uhradený / financovanie potvrdené"],
+      ["insurance", "Poistenie zákazníka (PZP) potvrdené"],
+      ["docs", "Osvedčenie o evidencii, faktúra a záručné dokumenty pripravené"],
+    ]},
+    { group: "So zákazníkom", items: [
+      ["walk", "Obhliadka vozidla a vysvetlenie ovládania"],
+      ["phone", "Telefón spárovaný a infotainment nastavený"],
+      ["service", "Servisný plán a záruka vysvetlené"],
+      ["keys", "Odovzdané oba kľúče"],
+      ["signed", "Odovzdávací protokol podpísaný zákazníkom"],
+    ]},
+  ];
+  const CHECK_KEYS = CHECKLIST.flatMap(g => g.items.map(i => i[0]));
+
+  const pad = n => String(n).padStart(2, "0");
+  const toMin = hhmm => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+  const fmtMin = m => pad(Math.floor(m / 60)) + ":" + pad(m % 60);
+  const iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const parseIso = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const mondayOf = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const wd = x.getDay(); return addDays(x, wd === 0 ? -6 : 1 - wd); };
+  const DAY_NAMES = ["Nedeľa", "Pondelok", "Utorok", "Streda", "Štvrtok", "Piatok", "Sobota"];
+  const SHORT_DAYS = ["Ne", "Po", "Ut", "St", "Št", "Pi", "So"];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const shortDate = d => d.getDate() + ". " + (d.getMonth() + 1) + ".";
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function hoursFor(dateStr) { return HOURS[parseIso(dateStr).getDay()] || null; }
+  function validStarts(dateStr, duration) {
+    const h = hoursFor(dateStr); if (!h) return [];
+    const out = []; for (let m = h[0]; m + duration <= h[1]; m += STEP) out.push(m); return out;
+  }
+  function overlaps(a, b) {
+    const as = toMin(a.start), bs = toMin(b.start);
+    return as < bs + b.duration && bs < as + a.duration;
+  }
+  // Returns a list of problems; empty list = bookable.
+  function checkBooking(b, all) {
+    const errs = [];
+    if (!b.customer.trim()) errs.push("Zadajte meno zákazníka.");
+    if (!b.date) { errs.push("Vyberte dátum."); return errs; }
+    const h = hoursFor(b.date);
+    if (!h) { errs.push("V nedeľu je predajňa zatvorená. Vyberte pondelok až sobotu."); return errs; }
+    const s = toMin(b.start), e = s + b.duration;
+    if (s < h[0]) errs.push("Otvárame o " + fmtMin(h[0]) + ".");
+    if (e > h[1]) errs.push("Odovzdanie na " + b.duration + " minút so začiatkom o " + b.start + " presahuje zatváracie hodiny (" + fmtMin(h[1]) + "). Najneskorší začiatok je o " + fmtMin(h[1] - b.duration) + ".");
+    if (!b.id) {
+      const nw = new Date(), today = iso(nw), nowMin = nw.getHours() * 60 + nw.getMinutes();
+      if (b.date < today || (b.date === today && s < nowMin)) errs.push("Tento termín je už v minulosti.");
+    }
+    const clash = all.find(o => o.id !== b.id && o.status !== "cancelled" && o.date === b.date && Number(o.bay) === Number(b.bay) && overlaps(o, b));
+    if (clash) errs.push((BAYS > 1 ? "Miesto " + b.bay + " je už obsadené: " : "Tento čas je už obsadený: ") + clash.customer + " od " + clash.start + " do " + fmtMin(toMin(clash.start) + clash.duration) + ".");
+    return errs;
+  }
+  function progress(b) { const c = b.checklist || {}; return CHECK_KEYS.filter(k => c[k]).length; }
+  function freeBayFor(b, all) {
+    for (let bay = 1; bay <= BAYS; bay++) {
+      if (!all.some(o => o.id !== b.id && o.status !== "cancelled" && o.date === b.date && Number(o.bay) === bay && overlaps(o, b))) return bay;
+    }
+    return 1;
+  }
+
+  // ---------- State ----------
+  const now0 = new Date();
+  const state = {
+    view: window.matchMedia("(max-width: 760px)").matches ? "day" : "week",
+    anchor: now0.getDay() === 0 ? addDays(now0, 1) : now0,
+    bookings: [],
+    loaded: false, stale: false, dbOk: true, canWrite: true,
+    sheet: null,
+    picking: false,
+    stock: [], stockFilter: "active", stockQuery: "", pickStockId: "",
+  };
+  let stockCol = null;
+  const STOCK_STATUS = {
+    stock: { label: "Na sklade", color: "var(--st-ready)" },
+    reserved: { label: "Rezervované", color: "var(--st-progress)" },
+    sold: { label: "Predané", color: "var(--st-scheduled)" },
+    delivered: { label: "Odovzdané", color: "var(--st-done)" },
+  };
+  const STOCK_FILTERS = [["active", "Aktívne"], ["stock", "Na sklade"], ["reserved", "Rezervované"], ["sold", "Predané"], ["delivered", "Odovzdané"], ["all", "Všetky"]];
+  const BYD_EV = ["BYD Dolphin Surf", "BYD Atto 2", "BYD Atto 3 EVO", "BYD Seal", "BYD Sealion 7"];
+  const BYD_PHEV = ["BYD Dolphin G DM-i", "BYD Atto 2 DM-i", "BYD Seal 5 DM-i", "BYD Seal 6 DM-i", "BYD Sealion 5 DM-i", "BYD Seal U DM-i"];
+  const BYD_MODELS = [...BYD_EV, ...BYD_PHEV];
+  const powertrain = m => BYD_PHEV.includes(m) || /dm-?i\b/i.test(m) ? "PHEV" : (BYD_EV.includes(m) ? "EV" : "");
+  const eur = new Intl.NumberFormat("sk-SK", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  const daysWord = n => n === 1 ? "deň" : (n >= 2 && n <= 4 ? "dni" : "dní");
+  const daysSince = dateStr => dateStr ? Math.max(0, Math.round((parseIso(iso(new Date())) - parseIso(dateStr)) / 86400000)) : null;
+  const vehicleName = v => [v.model, v.trim, v.color].filter(Boolean).join(" · ");
+  const stockById = id => state.stock.find(v => v.id === id);
+  // "ATTO 2 DM-i" or "byd atto 2 dm-i" -> "BYD Atto 2 DM-i": the dealership's own spelling of each model.
+  function canonicalModel(name) {
+    const key = x => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^byd/, "").replace(/ev$/, ""); // "Atto 2 EV" = "Atto 2"
+    const k = key(name);
+    return BYD_MODELS.find(m => key(m) === k) || String(name || "").trim();
+  }
+  let db = null, col = null;
+
+  // ---------- Rendering ----------
+  const $ = id => document.getElementById(id);
+
+  function render() {
+    const isStock = state.view === "stock";
+    $("navGroup").hidden = isStock;
+    renderRange(); if (isStock) renderStockSummary(); else renderSummary(); renderNotice();
+    if (state.view === "week") renderWeek(); else if (state.view === "day") renderDay(); else renderStock();
+    $("vWeek").setAttribute("aria-pressed", state.view === "week");
+    $("vDay").setAttribute("aria-pressed", state.view === "day");
+    $("vStock").setAttribute("aria-pressed", isStock);
+    $("newBtn").textContent = isStock ? "+ Pridať vozidlo" : "+ Nové odovzdanie";
+    $("newBtn").disabled = !state.canWrite;
+  }
+
+  function renderRange() {
+    if (state.view === "week") {
+      const m = mondayOf(state.anchor), s = addDays(m, 5);
+      $("range").textContent = shortDate(m) + " – " + shortDate(s) + " " + s.getFullYear();
+    } else {
+      $("range").textContent = SHORT_DAYS[state.anchor.getDay()] + " " + shortDate(state.anchor) + " " + state.anchor.getFullYear();
+    }
+  }
+
+  function renderSummary() {
+    const now = new Date(), today = iso(now), nowMin = now.getHours() * 60 + now.getMinutes();
+    const h = hoursFor(today);
+    const isOpen = h && nowMin >= h[0] && nowMin < h[1];
+    const todays = state.bookings.filter(b => b.date === today && b.status !== "cancelled").sort((a, b) => a.start.localeCompare(b.start));
+    const upcoming = todays.find(b => toMin(b.start) + b.duration > nowMin && b.status !== "done");
+    const weekStart = iso(mondayOf(now)), weekEnd = iso(addDays(mondayOf(now), 6));
+    const week = state.bookings.filter(b => b.date >= weekStart && b.date <= weekEnd && b.status !== "cancelled");
+    const notReady = state.bookings.filter(b => b.date >= today && b.status === "scheduled");
+    const doneWeek = week.filter(b => b.status === "done").length;
+    const hoursTxt = h ? fmtMin(h[0]) + "–" + fmtMin(h[1]) : "Dnes zatvorené";
+    $("summary").innerHTML = `
+      <div class="stat"><div class="label">Predajňa</div>
+        <div class="value"><span class="openpill ${isOpen ? "open" : ""}">${isOpen ? "Teraz otvorené" : "Teraz zatvorené"}</span></div>
+        <div class="sub">Dnes: ${esc(hoursTxt)}</div></div>
+      <div class="stat"><div class="label">Dnešné odovzdania</div>
+        <div class="value">${todays.length}</div>
+        <div class="sub">${upcoming ? "Ďalšie: " + esc(upcoming.start) + " · " + esc(upcoming.customer) : (todays.length ? "Na dnes všetko hotové" : "Nič nie je naplánované")}</div></div>
+      <div class="stat"><div class="label">Tento týždeň</div>
+        <div class="value">${week.length}</div>
+        <div class="sub">Odovzdané: ${doneWeek}</div></div>
+      <div class="stat"><div class="label">Autá ešte nepripravené</div>
+        <div class="value">${notReady.length}</div>
+        <div class="sub">Nadchádzajúce termíny v stave Naplánované</div></div>`;
+  }
+
+  function renderNotice() {
+    let msg = "";
+    if (!state.dbOk) msg = "Nepodarilo sa pripojiť k databáze. Skontrolujte pripojenie a obnovte stránku.";
+    else if (!state.loaded && state.stale) msg = "Pripájam sa k spoločnému rozvrhu. Termíny sa zobrazia, keď sa spojenie nadviaže.";
+    else if (state.loaded && state.stale) msg = "Spoločný rozvrh je momentálne nedostupný. Zobrazené údaje nemusia byť aktuálne.";
+    else if (!state.canWrite) msg = "Rozvrh môžete prezerať, ale váš prístup neumožňuje plánovať ani meniť odovzdania.";
+    $("notice").innerHTML = msg ? `<div class="notice">${esc(msg)}</div>` : "";
+  }
+
+  function cardHtml(b) {
+    const st = STATUS[b.status] || STATUS.scheduled, p = progress(b);
+    return `<div class="t">${esc(b.start)}–${fmtMin(toMin(b.start) + b.duration)}</div>
+      <div class="c">${esc(b.customer)}</div>
+      <div class="v">${esc(b.vehicle || "")}</div>
+      <div class="minibar"><i style="width:${Math.round(p / CHECK_KEYS.length * 100)}%"></i></div>`;
+  }
+
+  function renderWeek() {
+    const mon = mondayOf(state.anchor), today = iso(new Date());
+    const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+    const height = `calc(${DAY_END - DAY_START} * var(--ppm))`;
+    const pickV = state.pickStockId && stockById(state.pickStockId);
+    let html = state.picking ? `<div class="pickbar"><strong>Vyberte termín odovzdania${pickV ? ": " + esc(vehicleName(pickV)) : ""}</strong>
+      <span class="hint">Kliknite na voľný čas v kalendári. Zelený náhľad znamená voľný termín (1 h 30 min), červený obsadený alebo mimo otváracích hodín.</span>
+      <button class="btn" data-manual>Zadať ručne</button><button class="btn" data-cancelpick>Zrušiť</button></div>` : "";
+    html += `<div class="board-scroll ${state.picking ? "picking" : ""}"><div class="board"><div class="corner"></div>`;
+    for (let i = 0; i < 6; i++) {
+      const d = addDays(mon, i), ds = iso(d), h = hoursFor(ds);
+      html += `<div class="dayhead ${ds === today ? "today" : ""}"><div class="dn">${DAY_NAMES[d.getDay()]}</div>
+        <div class="dd">${shortDate(d)}</div><div class="hrs">${fmtMin(h[0])}–${fmtMin(h[1])}</div></div>`;
+    }
+    html += `<div class="times" style="height:${height}">`;
+    for (let m = DAY_START; m <= DAY_END; m += 60) html += `<span style="top:calc(${m - DAY_START} * var(--ppm))">${fmtMin(m)}</span>`;
+    html += `</div>`;
+    for (let i = 0; i < 6; i++) {
+      const d = addDays(mon, i), ds = iso(d), h = hoursFor(ds);
+      html += `<div class="col ${ds < today ? "past" : ""}" data-date="${ds}" style="height:${height}">`;
+      if (BAYS > 1) html += `<div class="baylabels">${Array.from({ length: BAYS }, (_, k) => `<span>Miesto ${k + 1}</span>`).join("")}</div>`;
+      if (h[1] < DAY_END) html += `<div class="closedzone" style="height:calc(${DAY_END - h[1]} * var(--ppm))"><span>Zatvorené od ${fmtMin(h[1])}</span></div>`;
+      if (ds === today && nowMin >= DAY_START && nowMin <= DAY_END) html += `<div class="nowline" style="top:calc(${nowMin - DAY_START} * var(--ppm))"></div>`;
+      state.bookings.filter(b => b.date === ds).forEach(b => {
+        const st = STATUS[b.status] || STATUS.scheduled;
+        const bay = Math.min(Math.max(Number(b.bay) || 1, 1), BAYS);
+        const top = toMin(b.start) - DAY_START;
+        html += `<button class="card ${b.status === "cancelled" ? "cancelled" : ""}" data-id="${esc(b.id)}"
+          style="--stc:${st.color};top:calc(${top} * var(--ppm) + 1px);height:calc(${b.duration} * var(--ppm) - 2px);left:calc(${(bay - 1) / BAYS * 100}% + 3px);width:calc(${100 / BAYS}% - 6px)"
+          aria-label="${esc(b.customer)}, ${esc(b.start)}, ${esc(st.label)}">${cardHtml(b)}</button>`;
+      });
+      html += `</div>`;
+    }
+    html += `</div></div>`;
+    $("view").innerHTML = html;
+    if (!state.bookings.length && state.loaded && !state.picking) {
+      $("view").insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:0 0 10px">Zatiaľ nie sú naplánované žiadne odovzdania. Kliknite na voľný čas v rozvrhu alebo použite <b>Nové odovzdanie</b>.</p>`);
+    }
+  }
+
+  function renderDay() {
+    const ds = iso(state.anchor), h = hoursFor(ds);
+    const list = state.bookings.filter(b => b.date === ds).sort((a, b) => a.start.localeCompare(b.start));
+    let html = `<div class="daylist"><div class="dayhours">${DAY_NAMES[state.anchor.getDay()]} · ${h ? "Otvorené " + fmtMin(h[0]) + "–" + fmtMin(h[1]) + " · najneskorší začiatok 90-min. odovzdania " + fmtMin(h[1] - DEFAULT_DURATION) : "Zatvorené"}</div>`;
+    if (!h) {
+      html += `<div class="empty"><h3>V nedeľu zatvorené</h3><p>Odovzdania prebiehajú v pondelok až piatok 09:00–18:00 a v sobotu 09:00–15:00.</p></div>`;
+    } else if (!list.length) {
+      html += `<div class="empty"><h3>${state.loaded ? "Žiadne naplánované odovzdania" : "Načítavam rozvrh…"}</h3>
+        <p>Každý termín ukazuje čas, zákazníka, auto, miesto odovzdania a stav kontrolného zoznamu.</p>
+        <button class="btn primary" data-new="${ds}" ${state.canWrite ? "" : "disabled"}>Naplánovať odovzdanie</button></div>`;
+    } else {
+      list.forEach(b => {
+        const st = STATUS[b.status] || STATUS.scheduled, p = progress(b);
+        html += `<button class="row" data-id="${esc(b.id)}" style="--stc:${st.color}">
+          <div class="time">${esc(b.start)}<small>do ${fmtMin(toMin(b.start) + b.duration)}</small></div>
+          <div class="main"><div class="who">${esc(b.customer)}</div>
+            <div class="meta">${b.vehicle ? `<span>${esc(b.vehicle)}</span>` : ""}${b.reg ? `<span class="plate">${esc(b.reg)}</span>` : ""}${BAYS > 1 ? `<span>Miesto ${esc(b.bay)}</span>` : ""}${b.exec ? `<span>predajca: ${esc(b.exec)}</span>` : ""}</div></div>
+          <div class="right"><span class="pill">${st.label}</span>
+            <div><div class="prog"><i style="width:${Math.round(p / CHECK_KEYS.length * 100)}%"></i></div><div class="progtxt">${p}/${CHECK_KEYS.length} úkonov</div></div></div>
+        </button>`;
+      });
+    }
+    html += `</div>`;
+    $("view").innerHTML = html;
+  }
+
+  // ---------- Stock list ----------
+  function stockMatches(v) {
+    const f = state.stockFilter;
+    if (f === "active" && v.status === "delivered") return false;
+    if (f !== "active" && f !== "all" && v.status !== f) return false;
+    const q = state.stockQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [v.model, powertrain(v.model), v.trim, v.color, v.vin, v.reg, v.customer, v.notes].some(x => String(x || "").toLowerCase().includes(q));
+  }
+
+  function renderStockSummary() {
+    const on = state.stock.filter(v => v.status === "stock");
+    const ages = on.filter(v => v.arrived && v.arrived <= iso(new Date())).map(v => daysSince(v.arrived));
+    const avg = ages.length ? Math.round(ages.reduce((a, b) => a + b, 0) / ages.length) : null;
+    const old = ages.filter(n => n > 90).length;
+    const reserved = state.stock.filter(v => v.status === "reserved").length;
+    const sold = state.stock.filter(v => v.status === "sold");
+    const soldNoDate = sold.filter(v => !v.handoverId || !state.bookings.some(b => b.id === v.handoverId && b.status !== "cancelled")).length;
+    $("summary").innerHTML = `
+      <div class="stat"><div class="label">Na sklade</div><div class="value">${on.length}</div>
+        <div class="sub">${avg != null ? "Priemerne " + avg + " " + daysWord(avg) + " na sklade" : "Voľné vozidlá na predaj"}</div></div>
+      <div class="stat"><div class="label">Rezervované</div><div class="value">${reserved}</div><div class="sub">Pridelené zákazníkovi</div></div>
+      <div class="stat"><div class="label">Predané, čakajú na odovzdanie</div><div class="value">${sold.length}</div>
+        <div class="sub">${soldNoDate ? soldNoDate + " bez termínu odovzdania" : "Všetky majú termín"}</div></div>
+      <div class="stat"><div class="label">Na sklade viac ako 90 dní</div><div class="value">${old}</div><div class="sub">Zvážte akciu alebo presun</div></div>`;
+  }
+
+  function renderStock() {
+    const counts = {};
+    STOCK_FILTERS.forEach(([k]) => { counts[k] = state.stock.filter(v => k === "all" || (k === "active" ? v.status !== "delivered" : v.status === k)).length; });
+    const hadFocus = document.activeElement && document.activeElement.id === "stockSearch";
+    const caret = hadFocus ? document.activeElement.selectionStart : 0;
+    $("view").innerHTML = `<div class="stocktools">
+        <input id="stockSearch" type="search" placeholder="Hľadať model, farbu, VIN, EČV, zákazníka…" value="${esc(state.stockQuery)}" aria-label="Hľadať vo vozidlách">
+        <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať z Excelu</button>
+        <div class="chips">${STOCK_FILTERS.map(([k, l]) => `<button class="chip" data-sfilter="${k}" aria-pressed="${state.stockFilter === k}">${l}<b>${counts[k]}</b></button>`).join("")}</div>
+      </div><div id="stockList"></div>`;
+    renderStockList();
+    if (hadFocus) { const i = $("stockSearch"); i.focus(); try { i.setSelectionRange(caret, caret); } catch (_) {} }
+  }
+
+  function renderStockList() {
+    const el = $("stockList"); if (!el) return;
+    if (!state.stock.length) {
+      el.innerHTML = `<div class="empty"><h3>${state.loaded ? "Sklad je prázdny" : "Načítavam sklad…"}</h3>
+        <p>Pridajte vozidlá, ktoré máte na sklade. Pri plánovaní odovzdania ich potom vyberiete zo zoznamu a VIN aj model sa doplnia samy.</p>
+        <div class="actions" style="justify-content:center"><button class="btn primary" data-addstock ${state.canWrite ? "" : "disabled"}>Pridať vozidlo</button>
+        <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať z Excelu</button></div></div>`;
+      return;
+    }
+    const rows = state.stock.filter(stockMatches).sort((a, b) => (a.arrived || "9").localeCompare(b.arrived || "9"));
+    if (!rows.length) { el.innerHTML = `<div class="empty"><h3>Nič sa nenašlo</h3><p>Skúste iný filter alebo hľadaný výraz.</p></div>`; return; }
+    el.innerHTML = `<div class="table-scroll"><table class="stock"><thead><tr>
+        <th>Model</th><th>Farba</th><th>VIN</th><th>Na sklade od</th><th class="num">Cena</th><th>Stav</th><th>Zákazník / odovzdanie</th>
+      </tr></thead><tbody>${rows.map(v => {
+        const st = STOCK_STATUS[v.status], days = daysSince(v.arrived);
+        const ho = v.handoverId ? state.bookings.find(b => b.id === v.handoverId && b.status !== "cancelled") : null;
+        return `<tr data-stock="${esc(v.id)}">
+          <td><div class="model">${esc(v.model)}${powertrain(v.model) ? ` <span class="ptag">${powertrain(v.model)}</span>` : ""}</div>${v.trim ? `<div class="hint">${esc(v.trim)}</div>` : ""}</td>
+          <td>${esc(v.color)}</td>
+          <td class="vin">${esc(v.vin) || "—"}${v.reg ? `<div style="margin-top:4px"><span class="plate">${esc(v.reg)}</span></div>` : ""}</td>
+          <td>${v.arrived ? shortDate(parseIso(v.arrived)) + " " + parseIso(v.arrived).getFullYear() + (v.arrived > iso(new Date()) ? `<div class="hint">ešte nedorazilo</div>` : `<div class="age ${days > 90 && v.status === "stock" ? "old" : "hint"}">${days} ${daysWord(days)}</div>`) : "—"}</td>
+          <td class="num">${v.price ? eur.format(v.price) : "—"}</td>
+          <td><span class="pill" style="--stc:${st.color}">${st.label}</span></td>
+          <td>${v.customer ? esc(v.customer) : ""}${ho ? `<div><button class="linkbtn" data-openho="${esc(ho.id)}">Odovzdanie ${SHORT_DAYS[parseIso(ho.date).getDay()]} ${shortDate(parseIso(ho.date))} ${esc(ho.start)}</button></div>` : (v.status !== "delivered" && state.canWrite ? `<div><button class="linkbtn" data-planstock="${esc(v.id)}">Naplánovať odovzdanie</button></div>` : "")}</td>
+        </tr>`;
+      }).join("")}</tbody></table></div>`;
+  }
+
+  function openStock(id) {
+    const v = id ? stockById(id) : null;
+    const draft = v ? { ...v } : { id: null, model: "", trim: "", color: "", vin: "", reg: "", arrived: iso(new Date()), price: "", status: "stock", customer: "", notes: "", handoverId: "" };
+    state.sheet = { mode: "stockEdit", draft, errors: [], confirmDelete: false };
+    renderSheet();
+  }
+  function readStockForm() {
+    const d = state.sheet.draft, v = id => $(id).value;
+    d.model = v("s-modelsel"); d.trim = v("s-trim"); d.color = v("s-color"); d.vin = v("s-vin").toUpperCase().replace(/\s+/g, "");
+    d.reg = v("s-reg").toUpperCase(); d.arrived = v("s-arrived"); d.price = v("s-price"); d.status = v("s-status");
+    d.customer = v("s-customer"); d.notes = v("s-notes");
+  }
+  function checkStock(d) {
+    const errs = [];
+    if (!d.model.trim()) errs.push("Vyberte model vozidla.");
+    if (d.vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(d.vin)) errs.push("VIN musí mať 17 znakov (bez písmen I, O, Q).");
+    const dup = d.vin && state.stock.find(v => v.id !== d.id && v.vin === d.vin);
+    if (dup) errs.push("Vozidlo s týmto VIN už v zozname je: " + dup.model + ".");
+    if (d.price !== "" && !(Number(String(d.price).replace(",", ".")) >= 0)) errs.push("Cena musí byť číslo.");
+    return errs;
+  }
+  function stockSheetHtml(s) {
+    const d = s.draft, dis = state.canWrite ? "" : "disabled";
+    const ho = d.handoverId ? state.bookings.find(b => b.id === d.handoverId && b.status !== "cancelled") : null;
+    return `<div class="sheet-head"><h2>${d.id ? esc(d.model || "Vozidlo") : "Pridať vozidlo"}</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
+      ${d.id ? `<div class="actions">${ho ? `<button class="btn" data-openho="${esc(ho.id)}">Odovzdanie ${SHORT_DAYS[parseIso(ho.date).getDay()]} ${shortDate(parseIso(ho.date))} ${esc(ho.start)}</button>` : (d.status !== "delivered" ? `<button class="btn primary" data-planstock="${esc(d.id)}" ${dis}>Naplánovať odovzdanie</button>` : "")}</div>` : ""}
+      <form id="stockForm" class="form" novalidate>
+        <div class="field full"><label for="s-modelsel">Model</label>
+          <select id="s-modelsel"><option value="">— vyberte model —</option>
+            <optgroup label="Elektromobily (EV)">${BYD_EV.map(m => `<option value="${m}" ${d.model === m ? "selected" : ""}>${m}</option>`).join("")}</optgroup>
+            <optgroup label="Plug-in hybridy (PHEV)">${BYD_PHEV.map(m => `<option value="${m}" ${d.model === m ? "selected" : ""}>${m}</option>`).join("")}</optgroup>
+            ${d.model && !BYD_MODELS.includes(d.model) ? `<option value="${esc(d.model)}" selected>${esc(d.model)} (mimo zoznamu)</option>` : ""}
+          </select></div>
+        <div class="field"><label for="s-trim">Výbava / verzia</label><input id="s-trim" value="${esc(d.trim)}" autocomplete="off" placeholder="napr. Comfort"></div>
+        <div class="field"><label for="s-color">Farba</label><input id="s-color" value="${esc(d.color)}" autocomplete="off"></div>
+        <div class="field"><label for="s-vin">VIN</label><input id="s-vin" value="${esc(d.vin)}" maxlength="17" autocomplete="off" style="text-transform:uppercase;font-family:var(--font-mono)"></div>
+        <div class="field"><label for="s-reg">EČV</label><input id="s-reg" value="${esc(d.reg)}" autocomplete="off" style="text-transform:uppercase"></div>
+        <div class="field"><label for="s-arrived">Na sklade od</label><input id="s-arrived" type="date" value="${esc(d.arrived)}"></div>
+        <div class="field"><label for="s-price">Cena (€)</label><input id="s-price" inputmode="decimal" value="${esc(d.price)}" autocomplete="off"></div>
+        <div class="field"><label for="s-status">Stav</label><select id="s-status">${Object.entries(STOCK_STATUS).map(([k, v]) => `<option value="${k}" ${d.status === k ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>
+        <div class="field"><label for="s-customer">Zákazník</label><input id="s-customer" value="${esc(d.customer)}" autocomplete="off" placeholder="pri rezervácii / predaji"></div>
+        <div class="field full"><label for="s-notes">Poznámky</label><textarea id="s-notes" placeholder="Umiestnenie, príslušenstvo, poškodenia…">${esc(d.notes)}</textarea></div>
+        ${s.errors.length ? `<div class="full">${s.errors.map(e => `<div class="err">${esc(e)}</div>`).join("")}</div>` : ""}
+        <div class="full actions"><button type="submit" class="btn primary" ${state.canWrite && state.dbOk ? "" : "disabled"}>${d.id ? "Uložiť zmeny" : "Pridať na sklad"}</button>
+          <button type="button" class="btn" data-close>Zrušiť</button>${d.id ? `<button type="button" class="btn danger" data-askdelstock ${dis}>Vymazať</button>` : ""}</div>
+      </form>
+      ${s.confirmDelete ? `<div class="confirm"><span>Natrvalo vymazať vozidlo zo zoznamu?</span><button class="btn danger" data-delstock>Vymazať</button><button class="btn" data-keepstock>Ponechať</button></div>` : ""}`;
+  }
+
+  // ---------- Excel import ----------
+  const IMPORT_COLS = [
+    ["model", "Model", ["model", "vozidlo", "typ", "typvozidla"]],
+    ["trim", "Výbava", ["vybava", "verzia", "trim", "vybavaverzia", "version"]],
+    ["color", "Farba", ["farba", "color", "farbakaroserie", "lak", "externalcolor", "exteriorcolor"]],
+    ["vin", "VIN", ["vin", "vinkod", "cislopodvozku", "podvozok", "vinnumber"]],
+    ["reg", "EČV", ["ecv", "spz", "evidencnecislo"]],
+    ["arrived", "Na sklade od", ["naskladeod", "datumprijatia", "prijate", "naskladnenie", "datumnaskladnenia", "datum", "estimatedgateindate", "gateindate", "datumprichodu"]],
+    ["price", "Cena", ["cena", "cenasdph", "cenaeur", "price"]],
+    ["status", "Stav", ["stav", "status"]],
+    ["customer", "Zákazník", ["zakaznik", "customer", "meno"]],
+    ["notes", "Poznámky", ["poznamky", "poznamka", "notes", "orderremark", "vehicleremark"]],
+    // Extra columns of the BYD "Inbound Vehicle List"; they fill status, customer and notes.
+    ["interior", "Interiér", ["internalcolor", "interiorcolor", "interier", "farbainterieru"], true],
+    ["seller", "Predajca", ["predajcapobockasklad", "predajca", "seller"], true],
+    ["client", "Klient", ["klientpobockasklad", "klient"], true],
+    ["order", "Číslo dodávky", ["stockmovementnumber"], true],
+  ];
+  const normKey = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+  function toIsoDate(v) {
+    if (v instanceof Date && !isNaN(v)) return iso(new Date(v.getTime() + 12 * 3600000)); // Excel dates can land seconds before midnight
+    if (typeof v === "number" && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + v * 86400000); return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
+    const s = String(v ?? "").trim(); if (!s) return "";
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + "-" + pad(+m[2]) + "-" + pad(+m[3]);
+    m = s.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/); if (m) return m[3] + "-" + pad(+m[2]) + "-" + pad(+m[1]);
+    return null;
+  }
+  function toPrice(v) {
+    if (typeof v === "number") return v;
+    const s = String(v ?? "").replace(/[^\d,.\-]/g, ""); if (!s) return "";
+    const n = Number(s.includes(",") && !s.includes(".") ? s.replace(",", ".") : s.replace(/,/g, ""));
+    return isFinite(n) ? n : null;
+  }
+  function toStatus(v) {
+    const k = normKey(v);
+    if (!k) return "";
+    if (k.startsWith("rezerv")) return "reserved";
+    if (k.startsWith("predan")) return "sold";
+    if (k.startsWith("odovzd")) return "delivered";
+    if (k.includes("sklad")) return "stock";
+    return null;
+  }
+  // rows: array of arrays (first row = headers). Returns {mapped, rows:[{data, action, errors, line}]}.
+  function planImport(rows) {
+    const out = { mapped: [], missing: [], rows: [] };
+    let hi = rows.findIndex(r => r.some(c => IMPORT_COLS.some(([, , syn]) => syn.includes(normKey(c)))));
+    if (hi < 0) { out.missing = ["model"]; return out; }
+    const head = rows[hi].map(normKey), idx = {};
+    IMPORT_COLS.forEach(([key, label, syn]) => { const i = head.findIndex(h => syn.includes(h)); if (i >= 0) { idx[key] = i; out.mapped.push(label); } });
+    if (idx.model == null) { out.missing.push("Model"); return out; }
+    const notesSyn = IMPORT_COLS.find(c => c[0] === "notes")[2];
+    const notesIdx = head.map((h, i) => notesSyn.includes(h) ? i : -1).filter(i => i >= 0);
+    const seen = new Set(), byVin = new Map(state.stock.filter(v => v.vin).map(v => [v.vin, v]));
+    rows.slice(hi + 1).forEach((r, k) => {
+      const get = key => idx[key] == null ? "" : r[idx[key]];
+      if (r.every(c => String(c ?? "").trim() === "")) return;
+      const errors = [];
+      const d = { model: String(get("model") ?? "").trim(), trim: String(get("trim") ?? "").trim(), color: String(get("color") ?? "").trim(),
+        vin: String(get("vin") ?? "").toUpperCase().replace(/\s+/g, ""), reg: String(get("reg") ?? "").toUpperCase().trim(),
+        customer: String(get("customer") ?? "").trim(), notes: "" };
+      if (d.model && !/^byd\b/i.test(d.model)) d.model = "BYD " + d.model;
+      d.model = canonicalModel(d.model);
+      const txt = key => String(get(key) ?? "").trim();
+      const client = txt("client"), seller = txt("seller"), interior = txt("interior"), order = txt("order");
+      let derived = "";
+      if (client) {
+        const ck = normKey(client);
+        const m = client.match(/rezerv\S*\s+(?:na\s+)?(.+)$/i);
+        if (m) { derived = "reserved"; if (!d.customer) d.customer = m[1].trim(); }
+        else if (ck.startsWith("sklad")) derived = "stock";
+        else { derived = "sold"; if (!d.customer) d.customer = client; }
+      }
+      const remarks = notesIdx.map(i => String(r[i] ?? "").trim()).filter(Boolean);
+      d.notes = [...remarks, interior && "Interiér: " + interior, seller && !normKey(seller).startsWith("sklad") && "Predajca: " + seller,
+        client && derived !== "sold" && /rezerv/i.test(client) && "Klient: " + client, order && "Dodávka: " + order].filter(Boolean).join(" · ");
+      if (!d.model) errors.push("chýba model");
+      else if (!BYD_MODELS.includes(d.model)) errors.push("model nie je v zozname");
+      if (d.vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(d.vin)) errors.push("neplatný VIN");
+      if (d.vin && seen.has(d.vin)) errors.push("VIN je v súbore dvakrát");
+      if (d.vin) seen.add(d.vin);
+      const a = toIsoDate(get("arrived")); if (a === null) errors.push("nečitateľný dátum"); else d.arrived = a;
+      const p = toPrice(get("price")); if (p === null) errors.push("nečitateľná cena"); else d.price = p;
+      const st = toStatus(get("status")); if (st === null) errors.push("neznámy stav"); else if (st) d.status = st; else if (derived) d.status = derived;
+      const existing = d.vin ? byVin.get(d.vin) : null;
+      out.rows.push({ line: hi + k + 2, data: d, existing, action: errors.length ? "error" : (existing ? "update" : "new"), errors });
+    });
+    return out;
+  }
+  let xlsxPromise = null;
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!xlsxPromise) xlsxPromise = new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+      s.onload = () => res(window.XLSX); s.onerror = () => { xlsxPromise = null; rej(new Error("load")); };
+      document.head.appendChild(s);
+    });
+    return xlsxPromise;
+  }
+  async function readImportFile(file) {
+    const s = state.sheet; if (!s || s.mode !== "import") return;
+    s.fileName = file.name; s.plan = null; s.error = ""; s.busy = "Čítam súbor…"; renderSheet();
+    try {
+      const XLSX = await loadXlsx();
+      const buf = await file.arrayBuffer();
+      let wb;
+      if (/\.csv$/i.test(file.name) || file.type === "text/csv") {
+        // Slovak Excel saves CSV as UTF-8 or Windows-1250; keep dates as written (d. m. yyyy).
+        let text = new TextDecoder("utf-8").decode(buf);
+        if (text.includes("\uFFFD")) { try { text = new TextDecoder("windows-1250").decode(buf); } catch (_) {} }
+        wb = XLSX.read(text.replace(/^﻿/, ""), { type: "string", raw: true });
+      } else {
+        wb = XLSX.read(buf, { type: "array", cellDates: true });
+      }
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+      s.plan = planImport(rows);
+      if (s.plan.missing.length) s.error = "V súbore chýba stĺpec „Model“. Skontrolujte, či má prvý hárok riadok s nadpismi stĺpcov.";
+      else if (!s.plan.rows.length) s.error = "V súbore nie sú žiadne riadky s vozidlami.";
+    } catch (e) {
+      s.error = e && e.message === "load" ? "Nepodarilo sa načítať čítačku Excelu. Skontrolujte pripojenie a skúste znova." : "Súbor sa nepodarilo prečítať. Použite .xlsx, .xls alebo .csv.";
+    }
+    s.busy = ""; renderSheet();
+  }
+  function importSheetHtml(s) {
+    const p = s.plan, ok = p ? p.rows.filter(r => r.action !== "error") : [];
+    const nNew = ok.filter(r => r.action === "new").length, nUpd = ok.filter(r => r.action === "update").length, nErr = p ? p.rows.length - ok.length : 0;
+    return `<div class="sheet-head"><h2>Nahrať sklad z Excelu</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
+      <div><div class="section-title">Stĺpce, ktoré aplikácia rozpozná</div>
+        <div class="collist">${IMPORT_COLS.filter(c => !c[3]).map(([k, l]) => `<code>${l}${k === "model" ? " *" : ""}</code>`).join("")}</div>
+        <p class="hint" style="margin:8px 0 0">Prvý riadok hárku má obsahovať nadpisy. Povinný je len Model. Ak VIN už v sklade je, vozidlo sa aktualizuje a nepridá sa druhýkrát. Stav môže byť Na sklade, Rezervované, Predané alebo Odovzdané; prázdny stav znamená Na sklade.</p>
+        <div class="actions" style="margin-top:10px"><button class="btn" data-template>Stiahnuť vzorový súbor</button></div></div>
+      <label class="dropzone" id="dropzone" for="importFile">
+        <strong>${s.fileName ? esc(s.fileName) : "Vyberte alebo sem pretiahnite súbor"}</strong>
+        <span class="hint">.xlsx, .xls alebo .csv</span>
+        <input id="importFile" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" ${s.running ? "disabled" : ""}>
+      </label>
+      ${s.busy ? `<div class="notice">${esc(s.busy)}</div>` : ""}
+      ${s.error ? `<div class="err">${esc(s.error)}</div>` : ""}
+      ${p && p.rows.length && !s.error ? `
+        <div class="importstats"><span class="pill" style="--stc:var(--st-ready)">Nové: ${nNew}</span><span class="pill" style="--stc:var(--st-scheduled)">Aktualizované: ${nUpd}</span>${nErr ? `<span class="pill" style="--stc:var(--st-cancel)">S chybou (vynechajú sa): ${nErr}</span>` : ""}</div>
+        <div class="table-scroll" style="margin:0"><table class="preview"><thead><tr><th>Riadok</th><th>Akcia</th><th>Model</th><th>Farba</th><th>VIN</th><th>Na sklade od</th><th>Cena</th></tr></thead><tbody>
+          ${p.rows.slice(0, 300).map(r => `<tr class="${r.action === "error" ? "bad" : ""}"><td>${r.line}</td>
+            <td>${r.action === "new" ? "Pridať" : r.action === "update" ? "Aktualizovať" : esc(r.errors.join(", "))}</td>
+            <td>${esc(r.data.model)}${r.data.trim ? " " + esc(r.data.trim) : ""}</td><td>${esc(r.data.color)}</td>
+            <td style="font-family:var(--font-mono)">${esc(r.data.vin)}</td><td>${r.data.arrived ? shortDate(parseIso(r.data.arrived)) + " " + r.data.arrived.slice(0, 4) : ""}</td>
+            <td style="text-align:right;white-space:nowrap">${typeof r.data.price === "number" ? eur.format(r.data.price) : ""}</td></tr>`).join("")}
+        </tbody></table></div>
+        ${p.rows.length > 300 ? `<div class="hint">Zobrazených prvých 300 z ${p.rows.length} riadkov.</div>` : ""}
+        <div class="actions"><button class="btn primary" data-doimport ${ok.length && !s.running && state.canWrite ? "" : "disabled"}>${s.running ? esc(s.running) : "Nahrať " + ok.length + " " + (ok.length === 1 ? "vozidlo" : ok.length >= 2 && ok.length <= 4 ? "vozidlá" : "vozidiel")}</button>
+          <button class="btn" data-close ${s.running ? "disabled" : ""}>Zrušiť</button></div>` : ""}`;
+  }
+  async function runImport() {
+    const s = state.sheet; if (!s || s.mode !== "import" || !s.plan || s.running) return;
+    const rows = s.plan.rows.filter(r => r.action !== "error");
+    let done = 0, failed = 0;
+    for (const r of rows) {
+      s.running = `Nahrávam ${done + 1} / ${rows.length}…`; renderSheet();
+      const now = new Date().toISOString();
+      const d = { ...r.data };
+      try {
+        if (r.existing) {
+          const patch = {}; Object.entries(d).forEach(([k, v]) => { if (v !== "" && v != null) patch[k] = v; });
+          if (r.existing.handoverId) delete patch.status; // a vehicle with a planned handover keeps its status
+          await stockCol.doc(r.existing.id).update({ ...patch, updatedAt: now });
+        } else {
+          await stockCol.doc().set({ model: d.model, trim: d.trim, color: d.color, vin: d.vin, reg: d.reg, arrived: d.arrived || iso(new Date()),
+            price: typeof d.price === "number" ? d.price : null, status: d.status || "stock", customer: d.customer, notes: d.notes, handoverId: "", createdAt: now, updatedAt: now });
+        }
+        done++;
+      } catch (e) {
+        failed++;
+        if (e && (e.code === "invalid_argument" || e.code === "quota_exceeded" || e.code === "revoked")) { writeFailed(e); break; }
+      }
+    }
+    closeSheet();
+    toast(failed ? `Nahraté: ${done}, nepodarilo sa: ${failed}` : `Nahraté vozidlá: ${done}`);
+  }
+  async function saveTemplate() {
+    try {
+      const XLSX = await loadXlsx();
+      const ws = XLSX.utils.aoa_to_sheet([IMPORT_COLS.map(c => c[1]),
+        ["BYD Seal U DM-i", "Comfort", "Biela", "LGXCE4CB0R0000000", "", "1.8.2026", 35990, "Na sklade", "", "Príklad – tento riadok zmažte"]]);
+      ws["!cols"] = IMPORT_COLS.map(([k]) => ({ wch: k === "vin" ? 20 : k === "notes" ? 30 : 16 }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Sklad");
+      const data = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      a.download = "sklad-vzor.xlsx"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    } catch (e) {
+      if (e && e.code === "declined") return;
+      toast("Vzor sa nepodarilo stiahnuť.");
+    }
+  }
+
+  // Keeps the stock vehicle in step with its handover.
+  async function syncStock(stockId, patch) {
+    if (!stockId || !stockCol || !stockById(stockId)) return;
+    try { await stockCol.doc(stockId).update({ ...patch, updatedAt: new Date().toISOString() }); } catch (_) {}
+  }
+
+  // ---------- Sheet (booking form + detail) ----------
+  function openNew(dateStr, startMin, bay) {
+    let d = dateStr || iso(state.anchor);
+    if (!hoursFor(d)) d = iso(addDays(parseIso(d), 1));
+    const starts = validStarts(d, DEFAULT_DURATION);
+    let s = startMin != null ? startMin : starts[0];
+    if (!starts.includes(s)) s = starts.filter(x => x <= s).pop() ?? starts[0];
+    const draft = { id: null, customer: "", phone: "", vehicle: "", reg: "", exec: "", date: d, start: fmtMin(s), duration: DEFAULT_DURATION, bay: bay || 1, notes: "", status: "scheduled", checklist: {} };
+    if (!bay) draft.bay = freeBayFor(draft, state.bookings);
+    const sv = state.pickStockId && stockById(state.pickStockId);
+    if (sv) { draft.stockId = sv.id; draft.vehicle = vehicleName(sv); draft.reg = sv.reg || ""; draft.customer = sv.customer || ""; }
+    state.pickStockId = "";
+    state.sheet = { mode: "edit", draft, errors: [] };
+    renderSheet();
+  }
+  function openDetail(id) { state.sheet = { mode: "detail", id, confirmDelete: false }; renderSheet(); }
+  function closeSheet() { state.sheet = null; $("sheetRoot").innerHTML = ""; }
+
+  function startOptions(d) {
+    const starts = validStarts(d.date, d.duration);
+    if (!starts.length) return `<option value="">Zatvorené</option>`;
+    const cur = toMin(d.start);
+    if (!starts.includes(cur)) d.start = fmtMin(starts.filter(x => x <= cur).pop() ?? starts[0]);
+    return starts.map(m => `<option value="${fmtMin(m)}" ${fmtMin(m) === d.start ? "selected" : ""}>${fmtMin(m)}–${fmtMin(m + d.duration)}</option>`).join("");
+  }
+
+  function renderSheet() {
+    const s = state.sheet; if (!s) return;
+    let inner = "";
+    if (s.mode === "edit") {
+      const d = s.draft, h = hoursFor(d.date);
+      inner = `<div class="sheet-head"><h2>${d.id ? "Upraviť odovzdanie" : "Nové odovzdanie"}</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
+      <form id="bookForm" class="form" novalidate>
+        <div class="field full"><label for="f-customer">Meno zákazníka</label><input id="f-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
+        <div class="field"><label for="f-phone">Telefón</label><input id="f-phone" value="${esc(d.phone)}" inputmode="tel" autocomplete="off"></div>
+        <div class="field"><label for="f-exec">Predajca</label><input id="f-exec" value="${esc(d.exec)}" autocomplete="off"></div>
+        <div class="field full"><label for="f-stock">Vozidlo zo skladu</label><select id="f-stock">
+          <option value="">— vybrať zo skladu (nepovinné) —</option>
+          ${state.stock.filter(v => v.id === d.stockId || (v.status !== "delivered" && (!v.handoverId || v.handoverId === d.id || !state.bookings.some(b => b.id === v.handoverId && b.status !== "cancelled"))))
+            .map(v => `<option value="${esc(v.id)}" ${v.id === d.stockId ? "selected" : ""}>${esc(vehicleName(v))}${v.vin ? " · VIN …" + esc(v.vin.slice(-6)) : ""} (${STOCK_STATUS[v.status].label})</option>`).join("")}
+        </select></div>
+        <div class="field"><label for="f-vehicle">Vozidlo</label><input id="f-vehicle" value="${esc(d.vehicle)}" placeholder="napr. BYD Seal U DM-i" autocomplete="off"></div>
+        <div class="field"><label for="f-reg">EČV</label><input id="f-reg" value="${esc(d.reg)}" autocomplete="off" style="text-transform:uppercase"></div>
+        <div class="field"><label for="f-date">Dátum</label><input id="f-date" type="date" value="${esc(d.date)}"></div>
+        <div class="field"><label for="f-duration">Dĺžka</label><select id="f-duration">${DURATIONS.map(m => `<option value="${m}" ${m === d.duration ? "selected" : ""}>${m === 90 ? "1 h 30 min (štandard)" : (m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min")}</option>`).join("")}</select></div>
+        <div class="field"><label for="f-start">Čas</label><select id="f-start" ${h ? "" : "disabled"}>${startOptions(d)}</select></div>
+        <div class="field" ${BAYS > 1 ? "" : "hidden"}><label for="f-bay">Miesto odovzdania</label><select id="f-bay">${Array.from({ length: BAYS }, (_, k) => `<option value="${k + 1}" ${Number(d.bay) === k + 1 ? "selected" : ""}>Miesto ${k + 1}</option>`).join("")}</select></div>
+        <div class="field full"><span class="hint">${h ? DAY_NAMES[parseIso(d.date).getDay()] + ": otváracie hodiny " + fmtMin(h[0]) + "–" + fmtMin(h[1]) + ". Ponúkajú sa len časy, ktoré skončia do zatvorenia." : "V nedeľu zatvorené. Vyberte pondelok až sobotu."}</span></div>
+        <div class="field full"><label for="f-notes">Poznámky</label><textarea id="f-notes" placeholder="Protiúčet, príslušenstvo na montáž, želania zákazníka…">${esc(d.notes)}</textarea></div>
+        ${s.errors.length ? `<div class="full">${s.errors.map(e => `<div class="err">${esc(e)}</div>`).join("")}</div>` : ""}
+        <div class="full actions"><button type="submit" class="btn primary" ${state.canWrite && state.dbOk ? "" : "disabled"}>${d.id ? "Uložiť zmeny" : "Naplánovať odovzdanie"}</button><button type="button" class="btn" data-close>Zrušiť</button></div>
+      </form>`;
+    } else if (s.mode === "stockEdit") {
+      inner = stockSheetHtml(s);
+    } else if (s.mode === "import") {
+      inner = importSheetHtml(s);
+    } else {
+      const b = state.bookings.find(x => x.id === s.id);
+      if (!b) { closeSheet(); return; }
+      const sv = b.stockId ? stockById(b.stockId) : null;
+      const st = STATUS[b.status] || STATUS.scheduled, p = progress(b), c = b.checklist || {};
+      const dis = state.canWrite ? "" : "disabled";
+      const flow = { scheduled: [["ready", "Auto je pripravené"]], ready: [["progress", "Začať odovzdanie"]], progress: [["done", "Dokončiť odovzdanie"]], done: [["progress", "Znovu otvoriť"]], cancelled: [["scheduled", "Obnoviť termín"]] }[b.status] || [];
+      inner = `<div class="sheet-head"><h2>${esc(b.customer)}</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="pill" style="--stc:${st.color}">${st.label}</span>${b.reg ? `<span class="plate">${esc(b.reg)}</span>` : ""}<span class="progtxt">Hotové úkony: ${p}/${CHECK_KEYS.length}</span></div>
+      <dl class="facts">
+        <dt>Termín</dt><dd>${DAY_NAMES[parseIso(b.date).getDay()]} ${shortDate(parseIso(b.date))}, ${esc(b.start)}–${fmtMin(toMin(b.start) + b.duration)}</dd>
+        ${BAYS > 1 ? `<dt>Miesto</dt><dd>Miesto ${esc(b.bay)}</dd>` : ""}
+        ${b.vehicle ? `<dt>Vozidlo</dt><dd>${esc(b.vehicle)}</dd>` : ""}
+        ${sv ? `<dt>Zo skladu</dt><dd>${sv.vin ? `<span class="vin" style="font-family:var(--font-mono)">${esc(sv.vin)}</span> · ` : ""}<button class="linkbtn" data-openstock="${esc(sv.id)}">Otvoriť kartu vozidla</button></dd>` : ""}
+        ${b.phone ? `<dt>Telefón</dt><dd>${esc(b.phone)}</dd>` : ""}
+        ${b.exec ? `<dt>Predajca</dt><dd>${esc(b.exec)}</dd>` : ""}
+        ${b.notes ? `<dt>Poznámky</dt><dd style="white-space:pre-wrap">${esc(b.notes)}</dd>` : ""}
+      </dl>
+      <div class="actions">
+        ${flow.map(([to, lbl]) => `<button class="btn primary" data-status="${to}" ${dis}>${lbl}</button>`).join("")}
+        <button class="btn" data-edit ${dis}>Upraviť</button>
+        ${b.status !== "cancelled" && b.status !== "done" ? `<button class="btn" data-status="cancelled" ${dis}>Zrušiť termín</button>` : ""}
+        <button class="btn danger" data-askdelete ${dis}>Vymazať</button>
+      </div>
+      ${s.confirmDelete ? `<div class="confirm"><span>Natrvalo vymazať toto odovzdanie?</span><button class="btn danger" data-delete>Vymazať</button><button class="btn" data-keep>Ponechať</button></div>` : ""}
+      <div class="checks"><h3 class="section-title">Kontrolný zoznam odovzdania</h3>
+        ${CHECKLIST.map(g => `<div class="checkgroup"><div class="hint" style="font-weight:600;margin-bottom:2px">${g.group}</div><ul>
+          ${g.items.map(([k, lbl]) => `<li><label><input type="checkbox" id="ck-${k}" data-check="${k}" ${c[k] ? "checked" : ""} ${dis}><span>${lbl}</span></label></li>`).join("")}
+        </ul></div>`).join("")}
+      </div>`;
+    }
+    $("sheetRoot").innerHTML = `<div class="overlay" data-overlay><aside class="sheet ${s.mode === "import" ? "wide" : ""}" role="dialog" aria-modal="true">${inner}</aside></div>`;
+    const dz = $("dropzone");
+    if (dz) {
+      dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
+      dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+      dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f && !s.running) readImportFile(f); });
+    }
+    const first = $("sheetRoot").querySelector("#f-customer, #s-modelsel");
+    if (first && !first.value) first.focus();
+  }
+
+  function readForm() {
+    const d = state.sheet.draft, v = id => $(id).value;
+    d.customer = v("f-customer"); d.phone = v("f-phone"); d.exec = v("f-exec");
+    d.vehicle = v("f-vehicle"); d.reg = v("f-reg").toUpperCase(); d.date = v("f-date");
+    d.duration = Number(v("f-duration")); d.start = v("f-start") || d.start; d.bay = Number(v("f-bay")); d.notes = v("f-notes");
+    d.stockId = v("f-stock");
+  }
+
+  function toast(msg) {
+    $("toastRoot").innerHTML = `<div class="toast">${esc(msg)}</div>`;
+    clearTimeout(toast.t); toast.t = setTimeout(() => { $("toastRoot").innerHTML = ""; }, 2200);
+  }
+  function writeFailed(e) {
+    if (e && (e.code === "invalid_argument" || e.code === "permission-denied")) { state.canWrite = false; render(); toast("Váš prístup neumožňuje zmeny."); }
+    else if (e && e.code === "quota_exceeded") toast("Rozvrh je plný. Vymažte staré odovzdania.");
+    else toast("Uloženie zlyhalo. Skontrolujte pripojenie a skúste znova.");
+  }
+
+  // ---------- Events ----------
+  $("prev").onclick = () => { state.anchor = addDays(state.anchor, state.view === "week" ? -7 : (state.anchor.getDay() === 1 ? -2 : -1)); render(); };
+  $("next").onclick = () => { state.anchor = addDays(state.anchor, state.view === "week" ? 7 : (state.anchor.getDay() === 6 ? 2 : 1)); render(); };
+  $("today").onclick = () => { const n = new Date(); state.anchor = n.getDay() === 0 ? addDays(n, 1) : n; render(); };
+  $("vWeek").onclick = () => { state.view = "week"; render(); };
+  $("vDay").onclick = () => { state.view = "day"; if (state.anchor.getDay() === 0) state.anchor = addDays(state.anchor, 1); render(); };
+  $("vStock").onclick = () => { state.view = "stock"; state.picking = false; state.pickStockId = ""; render(); };
+  function startPicking(dateStr) {
+    const today = new Date();
+    let a = dateStr ? parseIso(dateStr) : state.anchor;
+    if (iso(a) < iso(today)) a = today;
+    if (a.getDay() === 0) a = addDays(a, 1);
+    state.anchor = a; state.view = "week"; state.picking = true;
+    render();
+  }
+  $("newBtn").onclick = () => { if (state.view === "stock") openStock(null); else startPicking(); };
+  function planStock(id) { closeSheet(); state.pickStockId = id; startPicking(); }
+
+  // Turns a pointer position inside a day column into {date, start, bay} (start snapped to 15 min, centred on the pointer).
+  function slotAt(colEl, e) {
+    const r = colEl.getBoundingClientRect();
+    const ppm = r.height / (DAY_END - DAY_START);
+    let m = DAY_START + Math.round(((e.clientY - r.top) / ppm - DEFAULT_DURATION / 2) / STEP) * STEP;
+    m = Math.max(DAY_START, Math.min(m, DAY_END - DEFAULT_DURATION));
+    const bay = Math.min(BAYS, Math.max(1, Math.floor((e.clientX - r.left) / (r.width / BAYS)) + 1));
+    return { date: colEl.dataset.date, m, bay };
+  }
+
+  $("view").addEventListener("click", e => {
+    const ps = e.target.closest("[data-planstock]");
+    if (ps) { planStock(ps.dataset.planstock); return; }
+    const oh = e.target.closest("[data-openho]");
+    if (oh) { openDetail(oh.dataset.openho); return; }
+    const sf = e.target.closest("[data-sfilter]");
+    if (sf) { state.stockFilter = sf.dataset.sfilter; renderStock(); return; }
+    if (e.target.closest("[data-addstock]")) { openStock(null); return; }
+    if (e.target.closest("[data-import]")) { state.sheet = { mode: "import", plan: null, fileName: "", error: "", busy: "", running: "" }; renderSheet(); loadXlsx().catch(() => {}); return; }
+    const sr = e.target.closest("[data-stock]");
+    if (sr) { openStock(sr.dataset.stock); return; }
+    if (e.target.closest("[data-cancelpick]")) { state.picking = false; state.pickStockId = ""; render(); return; }
+    if (e.target.closest("[data-manual]")) { state.picking = false; render(); openNew(iso(state.anchor)); return; }
+    const card = e.target.closest("[data-id]");
+    if (card) { openDetail(card.dataset.id); return; }
+    const nb = e.target.closest("[data-new]");
+    if (nb) { startPicking(nb.dataset.new); return; }
+    const colEl = e.target.closest(".col");
+    if (colEl && !e.target.closest(".closedzone") && state.canWrite) {
+      const { date, m, bay } = state.picking ? slotAt(colEl, e) : (() => {
+        const r = colEl.getBoundingClientRect(), ppm = r.height / (DAY_END - DAY_START);
+        return { date: colEl.dataset.date, m: DAY_START + Math.floor((e.clientY - r.top) / ppm / STEP) * STEP,
+          bay: Math.min(BAYS, Math.floor((e.clientX - r.left) / (r.width / BAYS)) + 1) };
+      })();
+      if (state.picking) {
+        const errs = checkBooking({ id: null, customer: "x", date, start: fmtMin(m), duration: DEFAULT_DURATION, bay }, state.bookings);
+        if (errs.length) { toast(errs[0]); return; }
+        state.picking = false; render();
+      }
+      openNew(date, m, bay);
+    }
+  });
+
+  $("view").addEventListener("mousemove", e => {
+    if (!state.picking) return;
+    const colEl = e.target.closest(".col");
+    let g = $("view").querySelector(".ghost");
+    if (!colEl || e.target.closest(".closedzone")) { if (g) g.remove(); return; }
+    const { date, m, bay } = slotAt(colEl, e);
+    const ok = !checkBooking({ id: null, customer: "x", date, start: fmtMin(m), duration: DEFAULT_DURATION, bay }, state.bookings).length;
+    if (!g) { g = document.createElement("div"); g.className = "ghost"; }
+    if (g.parentNode !== colEl) colEl.appendChild(g);
+    g.classList.toggle("bad", !ok);
+    g.style.top = `calc(${m - DAY_START} * var(--ppm))`;
+    g.style.height = `calc(${DEFAULT_DURATION} * var(--ppm))`;
+    g.style.left = `calc(${(bay - 1) / BAYS * 100}% + 3px)`;
+    g.style.width = `calc(${100 / BAYS}% - 6px)`;
+    g.textContent = fmtMin(m) + "–" + fmtMin(m + DEFAULT_DURATION) + (ok ? "" : " ✕");
+  });
+  $("view").addEventListener("input", e => {
+    if (e.target.id === "stockSearch") { state.stockQuery = e.target.value; renderStockList(); }
+  });
+  $("view").addEventListener("mouseleave", () => { const g = $("view").querySelector(".ghost"); if (g) g.remove(); });
+
+  $("sheetRoot").addEventListener("click", async e => {
+    const s = state.sheet; if (!s) return;
+    if (s.mode === "import" && s.running) return;
+    if (e.target.matches("[data-overlay]") || e.target.closest("[data-close]")) { closeSheet(); return; }
+    if (s.mode === "import") {
+      if (e.target.closest("[data-template]")) saveTemplate();
+      if (e.target.closest("[data-doimport]")) runImport();
+      return;
+    }
+    const os =e.target.closest("[data-openstock]");
+    if (os) { openStock(os.dataset.openstock); return; }
+    const oh = e.target.closest("[data-openho]");
+    if (oh) { openDetail(oh.dataset.openho); return; }
+    const ps = e.target.closest("[data-planstock]");
+    if (ps) { planStock(ps.dataset.planstock); return; }
+    if (s.mode === "stockEdit") {
+      if (e.target.closest("[data-askdelstock]")) { readStockForm(); s.confirmDelete = true; renderSheet(); return; }
+      if (e.target.closest("[data-keepstock]")) { s.confirmDelete = false; renderSheet(); return; }
+      if (e.target.closest("[data-delstock]")) {
+        try { await stockCol.doc(s.draft.id).delete(); closeSheet(); toast("Vozidlo vymazané"); } catch (err) { writeFailed(err); }
+      }
+      return;
+    }
+    const b = s.mode === "detail" ? state.bookings.find(x => x.id === s.id) : null;
+    if (!b) return;
+    if (e.target.closest("[data-edit]")) { state.sheet = { mode: "edit", draft: JSON.parse(JSON.stringify(b)), errors: [] }; renderSheet(); return; }
+    if (e.target.closest("[data-askdelete]")) { s.confirmDelete = true; renderSheet(); return; }
+    if (e.target.closest("[data-keep]")) { s.confirmDelete = false; renderSheet(); return; }
+    if (e.target.closest("[data-delete]")) {
+      try {
+        await col.doc(b.id).delete(); closeSheet(); toast("Odovzdanie vymazané");
+        const sv = b.stockId && stockById(b.stockId);
+        if (sv && sv.handoverId === b.id) await syncStock(sv.id, { handoverId: "", ...(sv.status === "reserved" ? { status: "stock", customer: "" } : {}) });
+      } catch (err) { writeFailed(err); }
+      return;
+    }
+    const stBtn = e.target.closest("[data-status]");
+    if (stBtn) {
+      const to = stBtn.dataset.status;
+      if (to === "scheduled") {
+        const errs = checkBooking({ ...b, status: "scheduled" }, state.bookings);
+        if (errs.length) { toast(errs[errs.length - 1]); return; }
+      }
+      try {
+        await col.doc(b.id).update({ status: to, updatedAt: new Date().toISOString() }); toast(STATUS[to].label);
+        const sv = b.stockId && stockById(b.stockId);
+        if (sv) {
+          if (to === "done") await syncStock(sv.id, { status: "delivered", customer: b.customer, handoverId: b.id });
+          else if (to === "cancelled" && sv.status === "reserved") await syncStock(sv.id, { status: "stock", customer: "", handoverId: "" });
+          else if (to === "progress" && sv.status === "delivered") await syncStock(sv.id, { status: "sold" });
+          else if (to === "scheduled") await syncStock(sv.id, { handoverId: b.id, customer: b.customer, ...(sv.status === "stock" ? { status: "reserved" } : {}) });
+        }
+      } catch (err) { writeFailed(err); }
+    }
+  });
+
+  $("sheetRoot").addEventListener("change", async e => {
+    const s = state.sheet; if (!s) return;
+    if (s.mode === "stockEdit") {
+      return;
+    }
+    if (s.mode === "import") { if (e.target.id === "importFile" && e.target.files[0]) readImportFile(e.target.files[0]); return; }
+    if (s.mode === "edit") {
+      readForm();
+      if (e.target.id === "f-stock") {
+        const sv = stockById(s.draft.stockId);
+        if (sv) { s.draft.vehicle = vehicleName(sv); if (sv.reg) s.draft.reg = sv.reg; if (!s.draft.customer && sv.customer) s.draft.customer = sv.customer; }
+        renderSheet();
+      }
+      if (e.target.id === "f-date" || e.target.id === "f-duration") renderSheet();
+      return;
+    }
+    const k = e.target.dataset.check;
+    if (k) {
+      const b = state.bookings.find(x => x.id === s.id); if (!b) return;
+      try { await col.doc(b.id).update({ ["checklist." + k]: e.target.checked, updatedAt: new Date().toISOString() }); }
+      catch (err) { e.target.checked = !e.target.checked; writeFailed(err); }
+    }
+  });
+
+  $("sheetRoot").addEventListener("submit", async e => {
+    e.preventDefault();
+    const s = state.sheet; if (!s) return;
+    if (s.mode === "stockEdit") {
+      readStockForm();
+      const d = s.draft;
+      s.errors = checkStock(d);
+      if (s.errors.length) { renderSheet(); return; }
+      const body = { model: canonicalModel(d.model), trim: d.trim.trim(), color: d.color.trim(), vin: d.vin, reg: d.reg.trim(), arrived: d.arrived,
+        price: d.price === "" ? null : Number(String(d.price).replace(",", ".")), status: d.status, customer: d.customer.trim(), notes: d.notes.trim(),
+        handoverId: d.handoverId || "", updatedAt: new Date().toISOString() };
+      try {
+        if (d.id) { await stockCol.doc(d.id).set({ ...body, createdAt: d.createdAt || body.updatedAt }); toast("Zmeny uložené"); }
+        else { await stockCol.doc().set({ ...body, createdAt: body.updatedAt }); toast("Vozidlo pridané na sklad"); }
+        closeSheet();
+      } catch (err) { writeFailed(err); }
+      return;
+    }
+    if (s.mode !== "edit") return;
+    readForm();
+    const d = s.draft;
+    s.errors = checkBooking(d, state.bookings);
+    if (s.errors.length) { renderSheet(); return; }
+    const body = { customer: d.customer.trim(), phone: d.phone.trim(), vehicle: d.vehicle.trim(), reg: d.reg.trim(), exec: d.exec.trim(),
+      date: d.date, start: d.start, duration: d.duration, bay: d.bay, notes: d.notes.trim(), status: d.status || "scheduled",
+      checklist: d.checklist || {}, stockId: d.stockId || "", updatedAt: new Date().toISOString() };
+    const prevStock = d.id ? ((state.bookings.find(x => x.id === d.id) || {}).stockId || "") : "";
+    try {
+      let id = d.id;
+      if (d.id) { await col.doc(d.id).set({ ...body, createdAt: d.createdAt || body.updatedAt }); openDetail(d.id); toast("Zmeny uložené"); }
+      else { const ref = col.doc(); id = ref.id; await ref.set({ ...body, createdAt: body.updatedAt }); state.anchor = parseIso(d.date); render(); openDetail(ref.id); toast("Odovzdanie naplánované"); }
+      if (prevStock && prevStock !== body.stockId) {
+        const old = stockById(prevStock);
+        if (old && old.handoverId === id) await syncStock(old.id, { handoverId: "", ...(old.status === "reserved" ? { status: "stock", customer: "" } : {}) });
+      }
+      const sv = body.stockId && stockById(body.stockId);
+      if (sv && sv.status !== "delivered") await syncStock(sv.id, { handoverId: id, customer: body.customer, ...(sv.status === "stock" ? { status: "reserved" } : {}) });
+    } catch (err) { writeFailed(err); }
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (state.sheet && state.sheet.running) return;
+    if (state.sheet) closeSheet(); else if (state.picking) { state.picking = false; render(); }
+  });
+  setInterval(() => { if (!state.sheet && !state.picking) render(); }, 60000);
+
+  // ---------- Data ----------
+  render();
+  let unsubs = [];
+  function startData() {
+    col = db.collection("handovers");
+    const timer = setTimeout(() => { state.stale = true; render(); }, 10000);
+    unsubs.push(col.onSnapshot(snap => {
+      state.bookings = snap.docs.map(d => {
+        const x = d.data() || {};
+        return { id: d.id, customer: String(x.customer || "Bez mena"), phone: String(x.phone || ""), vehicle: String(x.vehicle || ""), reg: String(x.reg || ""),
+          exec: String(x.exec || ""), date: String(x.date || ""), start: /^\d\d:\d\d$/.test(x.start) ? x.start : "09:00",
+          duration: Number(x.duration) || DEFAULT_DURATION, bay: Math.min(Number(x.bay) || 1, BAYS), notes: String(x.notes || ""),
+          status: STATUS[x.status] ? x.status : "scheduled", checklist: x.checklist && typeof x.checklist === "object" ? x.checklist : {}, createdAt: x.createdAt,
+          stockId: String(x.stockId || "") };
+      });
+      if (!snap.metadata.fromCache) { clearTimeout(timer); state.stale = false; state.loaded = true; }
+      render();
+      if (state.sheet && state.sheet.mode === "detail") renderSheet();
+    }, err => { clearTimeout(timer); state.loaded = true; state.stale = true; if (err.code === "revoked" || err.code === "not_granted") { state.dbOk = false; state.canWrite = false; } render(); }));
+    stockCol = db.collection("stock");
+    unsubs.push(stockCol.onSnapshot(snap => {
+      state.stock = snap.docs.map(d => {
+        const x = d.data() || {};
+        return { id: d.id, model: String(x.model || "Bez modelu"), trim: String(x.trim || ""), color: String(x.color || ""), vin: String(x.vin || ""),
+          reg: String(x.reg || ""), arrived: /^\d{4}-\d\d-\d\d$/.test(x.arrived) ? x.arrived : "", price: typeof x.price === "number" ? x.price : "",
+          status: STOCK_STATUS[x.status] ? x.status : "stock", customer: String(x.customer || ""), notes: String(x.notes || ""),
+          handoverId: String(x.handoverId || ""), createdAt: x.createdAt };
+      });
+      if (state.view === "stock") { renderStockSummary(); renderStock(); }
+      if (state.sheet && state.sheet.mode === "detail") renderSheet();
+    }, () => {}));
+  }
+  function stopData() { unsubs.forEach(u => u()); unsubs = []; state.bookings = []; state.stock = []; state.loaded = false; }
+
+  // ---------- Supabase: each collection is a table of (id, data jsonb); reads reload on realtime changes ----------
+  function makeDb(sb) {
+    const cache = {}, listeners = {};
+    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const norm = e => { const err = new Error(e && e.message || "error"); err.code = e && (e.code === "42501" || /row-level security|permission/i.test(e.message || "")) ? "permission-denied" : "unavailable"; return err; };
+    const setPath = (o, path, v) => { const ks = path.split("."); let x = o; ks.slice(0, -1).forEach(k => { x = x[k] = (x[k] && typeof x[k] === "object") ? x[k] : {}; }); x[ks[ks.length - 1]] = v; };
+    const emit = t => {
+      const docs = [...(cache[t] || new Map()).entries()].map(([id, d]) => ({ id, exists: true, data: () => d }));
+      const snap = { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false, hasPendingWrites: false } };
+      (listeners[t] || []).forEach(f => f(snap));
+    };
+    const load = async t => {
+      const all = []; let from = 0;
+      for (;;) {
+        const { data, error } = await sb.from(t).select("id,data").range(from, from + 999);
+        if (error) throw norm(error);
+        all.push(...data); if (data.length < 1000) break; from += 1000;
+      }
+      cache[t] = new Map(all.map(r => [r.id, r.data || {}])); emit(t);
+    };
+    return { collection: t => ({
+      onSnapshot(next, err) {
+        (listeners[t] = listeners[t] || []).push(next);
+        let timer = null;
+        const reload = () => { clearTimeout(timer); timer = setTimeout(() => load(t).catch(e => err && err(e)), 200); };
+        load(t).catch(e => err && err(e));
+        const ch = sb.channel("zmeny-" + t).on("postgres_changes", { event: "*", schema: "public", table: t }, reload).subscribe();
+        const onVis = () => { if (document.visibilityState === "visible") reload(); };
+        document.addEventListener("visibilitychange", onVis);
+        const poll = setInterval(reload, 60000);
+        return () => { listeners[t] = (listeners[t] || []).filter(f => f !== next); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onVis); clearInterval(poll); clearTimeout(timer); };
+      },
+      doc(id) {
+        id = id || newId();
+        return { id,
+          async set(d) {
+            const body = JSON.parse(JSON.stringify(d));
+            const { error } = await sb.from(t).upsert({ id, data: body, updated_at: new Date().toISOString() });
+            if (error) throw norm(error);
+            (cache[t] = cache[t] || new Map()).set(id, body); emit(t);
+          },
+          async update(patch) {
+            const cur = JSON.parse(JSON.stringify((cache[t] && cache[t].get(id)) || {}));
+            for (const [k, v] of Object.entries(patch)) setPath(cur, k, v === undefined ? null : v);
+            const { error } = await sb.from(t).update({ data: cur, updated_at: new Date().toISOString() }).eq("id", id);
+            if (error) throw norm(error);
+            (cache[t] = cache[t] || new Map()).set(id, cur); emit(t);
+          },
+          async delete() {
+            const { error } = await sb.from(t).delete().eq("id", id);
+            if (error) throw norm(error);
+            cache[t] && cache[t].delete(id); emit(t);
+          },
+        };
+      },
+    }) };
+  }
+
+  const SUPABASE_URL = "https://ttjloytvswmrajxsuaic.supabase.co", SUPABASE_KEY = "";
+  if (!window.supabase || !SUPABASE_KEY) { state.dbOk = false; state.canWrite = false; render(); }
+  else {
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    db = makeDb(sb);
+    let recovering = false;
+    const showLogin = mode => {
+      $("login").hidden = !mode;
+      $("loginForm").hidden = mode !== "login";
+      $("passForm").hidden = mode !== "newpass";
+      $("loginSub").textContent = mode === "newpass" ? "Nastavte si nové heslo" : "Prihláste sa svojím pracovným e-mailom";
+      $("loginErr").textContent = "";
+      if (mode) setTimeout(() => $(mode === "newpass" ? "l-newpass" : "l-email").focus(), 0);
+    };
+    const LOGIN_ERRORS = { "Invalid login credentials": "Nesprávny e-mail alebo heslo.", "Email not confirmed": "Účet ešte nie je potvrdený. Požiadajte správcu.",
+      "Email rate limit exceeded": "Príliš veľa pokusov. Skúste to neskôr." };
+    sb.auth.onAuthStateChange((event, session) => {
+      // Supabase calls must not run inside this callback, so defer them.
+      setTimeout(() => {
+        const user = session && session.user;
+        if (event === "PASSWORD_RECOVERY") recovering = true;
+        $("userBox").hidden = !user;
+        $("userEmail").textContent = user ? user.email : "";
+        if (user && recovering) showLogin("newpass");
+        else showLogin(user ? null : "login");
+        if (user) { state.canWrite = true; state.dbOk = true; if (!unsubs.length) startData(); }
+        else { stopData(); closeSheet(); }
+        render();
+      }, 0);
+    });
+    $("loginForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      $("loginErr").textContent = ""; $("loginBtn").disabled = true;
+      const { error } = await sb.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
+      if (error) $("loginErr").textContent = LOGIN_ERRORS[error.message] || (/fetch|network/i.test(error.message) ? "Chýba pripojenie na internet." : "Prihlásenie zlyhalo. Skúste to znova.");
+      else $("l-pass").value = "";
+      $("loginBtn").disabled = false;
+    });
+    $("resetBtn").addEventListener("click", async () => {
+      const email = $("l-email").value.trim();
+      if (!email) { $("loginErr").textContent = "Najprv zadajte svoj e-mail."; return; }
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if (error) $("loginErr").textContent = LOGIN_ERRORS[error.message] || "E-mail sa nepodarilo odoslať. Skúste to neskôr.";
+      else { $("loginErr").textContent = ""; toast("Ak účet existuje, poslali sme e-mail na zmenu hesla."); }
+    });
+    $("passForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const pw = $("l-newpass").value;
+      if (pw.length < 8) { $("loginErr").textContent = "Heslo musí mať aspoň 8 znakov."; return; }
+      $("passBtn").disabled = true;
+      const { error } = await sb.auth.updateUser({ password: pw });
+      $("passBtn").disabled = false;
+      if (error) { $("loginErr").textContent = "Heslo sa nepodarilo zmeniť. Skúste to znova."; return; }
+      recovering = false; $("l-newpass").value = ""; showLogin(null); toast("Heslo je zmenené");
+      history.replaceState(null, "", location.pathname);
+    });
+    $("logoutBtn").addEventListener("click", () => sb.auth.signOut());
+  }
+
+  window.__handoverTest = { validStarts, checkBooking, fmtMin };
+})();
+</script>
+
+</body>
+</html>
