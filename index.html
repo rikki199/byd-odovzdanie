@@ -794,6 +794,7 @@ table.preview tr.skip td { color: var(--muted); }
     return null;
   }
   // rows: array of arrays (first row = headers). Returns {mapped, rows:[{data, action, errors, line}]}.
+  const EXCLUDED_CLIENTS = ["fleetflow"]; // clients whose vehicles are not handed over here (normalised names)
   const INVOICE_MAX_DAYS = 5; // import only vehicles not invoiced yet or invoiced in the last 5 days
   function planImport(rows) {
     const existing0 = d => d.vin && state.stock.some(v => v.vin === d.vin);
@@ -844,6 +845,7 @@ table.preview tr.skip td { color: var(--muted); }
       else skip = fin === "reserved" ? "len rezervácia, nie je predané" : fin === "stock" ? "na sklade, nie je predané" : "chýba zákazník";
       if (!skip && !d.customer) skip = "chýba zákazník";
       if (!skip && normKey(where) === "klient" && !existing0(d)) skip = "už je u klienta";
+      if (!skip && EXCLUDED_CLIENTS.some(x => normKey(d.customer || client).includes(x))) skip = "Fleet Flow – nespracúvame";
       if (!skip && d.invoiced && daysSince(d.invoiced) > INVOICE_MAX_DAYS) skip = `fakturované pred ${daysSince(d.invoiced)} dňami (viac ako ${INVOICE_MAX_DAYS})`;
       const existing = d.vin ? byVin.get(d.vin) : null;
       out.rows.push({ line: hi + k + 2, data: d, existing, action: errors.length ? "error" : skip ? "skip" : (existing ? "update" : "new"), errors: errors.length ? errors : skip ? [skip] : [] });
@@ -896,7 +898,7 @@ table.preview tr.skip td { color: var(--muted); }
     return `<div class="sheet-head"><h2>Nahrať sklad z Excelu</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
       <div><div class="section-title">Stĺpce, ktoré aplikácia rozpozná</div>
         <div class="collist">${IMPORT_COLS.filter(c => !c[3]).map(([k, l]) => `<code>${l}${k === "model" ? " *" : ""}</code>`).join("")}</div>
-        <p class="hint" style="margin:8px 0 0">Prvý riadok hárku má obsahovať nadpisy. Povinný je Model a Zákazník. Nahrajú sa len predané vozidlá bez fakturácie alebo s fakturáciou najviac 5 dní starou; rezervácie, voľné vozidlá a staršie faktúry sa vynechajú. Ak VIN už v zozname je, vozidlo sa aktualizuje a nepridá sa druhýkrát. Stav môže byť Predané alebo Odovzdané; prázdny stav pri vyplnenom zákazníkovi znamená Predané.</p>
+        <p class="hint" style="margin:8px 0 0">Prvý riadok hárku má obsahovať nadpisy. Povinný je Model a Zákazník. Nahrajú sa len predané vozidlá bez fakturácie alebo s fakturáciou najviac 5 dní starou; rezervácie, voľné vozidlá, vozidlá Fleet Flow a staršie faktúry sa vynechajú. Ak VIN už v zozname je, vozidlo sa aktualizuje a nepridá sa druhýkrát. Stav môže byť Predané alebo Odovzdané; prázdny stav pri vyplnenom zákazníkovi znamená Predané.</p>
         <div class="actions" style="margin-top:10px"><button class="btn" data-template>Stiahnuť vzorový súbor</button></div></div>
       <label class="dropzone" id="dropzone" for="importFile">
         <strong>${s.fileName ? esc(s.fileName) : "Vyberte alebo sem pretiahnite súbor"}</strong>
