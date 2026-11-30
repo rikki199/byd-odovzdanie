@@ -719,7 +719,7 @@ table.preview tr.skip td { color: var(--muted); }
       const st = toMin(t.time), en = st + mins;
       if (st < PREP_OPEN || st > PREP_CLOSE) errs.push(`${label}: začiatok musí byť medzi ${fmtMin(PREP_OPEN)} a ${fmtMin(PREP_CLOSE)}.`); // the workshop may run past 18:00
       if (ho && (t.date + " " + fmtMin(en)) > (ho.date + " " + ho.start)) errs.push(`${label} končí až po začiatku odovzdania (${fmtWhen({ date: ho.date, time: ho.start })}).`);
-      slots.forEach(o => { if (o.date === t.date && st < o.en && o.st < en) errs.push(`${label} sa prekrýva s krokom ${o.label}.`); });
+      // steps may overlap: the workshop has several technicians
       slots.push({ label, date: t.date, st, en });
     });
     if (d.vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(d.vin)) errs.push("VIN musí mať 17 znakov (bez písmen I, O, Q).");
