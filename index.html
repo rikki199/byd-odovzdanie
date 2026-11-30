@@ -749,7 +749,7 @@ table.preview tr.skip td { color: var(--muted); }
           <div class="prepgrid">${PREP.map(([k, label, mins]) => { const t = prepOf(d)[k] || {}; return `
             <span class="lbl">${label}<span class="hint" style="display:block;font-weight:400">${mins === 90 ? "1,5 h" : mins / 60 + " h"}</span></span>
             <input type="date" id="p-${k}-date" value="${esc(t.date || "")}" aria-label="${label} – dátum" ${t.skip ? "disabled" : ""}>
-            <select id="p-${k}-time" aria-label="${label} – čas začiatku" ${t.skip ? "disabled" : ""}><option value="">čas</option>${prepTimeOptions(mins, t.time).map(x => `<option value="${x}" ${t.time === x ? "selected" : ""}>${x}–${fmtMin(toMin(x) + mins)}</option>`).join("")}</select>
+            <input type="time" id="p-${k}-time" step="900" min="${fmtMin(PREP_OPEN)}" max="${fmtMin(PREP_CLOSE - mins)}" value="${esc(t.time || "")}" aria-label="${label} – čas začiatku" title="Od ${fmtMin(PREP_OPEN)} po 15 minútach, najneskôr ${fmtMin(PREP_CLOSE - mins)}" ${t.skip ? "disabled" : ""}>
             <div class="donebox"><label class="done"><input type="checkbox" id="p-${k}-done" ${t.done ? "checked" : ""} ${t.skip ? "disabled" : ""}> hotové</label>${k === "tires" ? `
               <label class="done"><input type="checkbox" id="p-tires-skip" ${t.skip ? "checked" : ""}> NIE</label>` : ""}</div>`; }).join("")}
           </div>
@@ -1264,6 +1264,13 @@ table.preview tr.skip td { color: var(--muted); }
   $("sheetRoot").addEventListener("change", async e => {
     const s = state.sheet; if (!s) return;
     if (s.mode === "stockEdit") {
+      const tm = /^p-(\w+)-time$/.exec(e.target.id || "");
+      if (tm && e.target.value) {
+        let m = Math.round(toMin(e.target.value) / 15) * 15;
+        const mins = (PREP.find(x => x[0] === tm[1]) || [0, 0, 60])[2];
+        m = Math.max(PREP_OPEN, Math.min(m, PREP_CLOSE - mins));
+        if (fmtMin(m) !== e.target.value) { e.target.value = fmtMin(m); toast(`Čas upravený na ${fmtMin(m)} (po 15 minútach, od ${fmtMin(PREP_OPEN)}).`); }
+      }
       if (e.target.id === "p-tires-skip") ["p-tires-date", "p-tires-time", "p-tires-done"].forEach(id => { $(id).disabled = e.target.checked; if (e.target.checked && id === "p-tires-done") $(id).checked = false; });
       return;
     }
