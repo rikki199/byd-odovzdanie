@@ -129,7 +129,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .chip b { font-variant-numeric: tabular-nums; margin-left: 4px; }
 .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 32px; }
-table.stock { width: 100%; min-width: 1160px; border-collapse: collapse; font-size: 13.5px; }
+table.stock { width: 100%; min-width: 1060px; border-collapse: collapse; font-size: 13.5px; }
 table.stock th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.stock td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.stock tr:last-child td { border-bottom: 0; }
@@ -664,7 +664,7 @@ table.preview tr.skip td { color: var(--muted); }
     const rows = state.stock.filter(stockMatches).sort((a, b) => (a.arrived || "9").localeCompare(b.arrived || "9"));
     if (!rows.length) { el.innerHTML = `<div class="empty"><h3>Nič sa nenašlo</h3><p>Skúste iný filter alebo hľadaný výraz.</p></div>`; return; }
     el.innerHTML = `<div class="table-scroll"><table class="stock"><thead><tr>
-        <th>Model</th><th>Exteriér</th><th>Interiér</th><th>VIN</th><th>Príchod</th><th>Fakturácia</th><th>Stav</th><th>Príprava</th><th>Zákazník / predajca / odovzdanie</th>
+        <th>Model</th><th>Exteriér</th><th>Interiér</th><th>VIN</th><th>Fakturácia</th><th>Stav</th><th>Príprava</th><th>Zákazník / predajca / odovzdanie</th>
       </tr></thead><tbody>${rows.map(v => {
         const st = STOCK_STATUS[v.status], days = daysSince(v.arrived);
         const ho = v.handoverId ? state.bookings.find(b => b.id === v.handoverId && b.status !== "cancelled") : null;
@@ -673,7 +673,6 @@ table.preview tr.skip td { color: var(--muted); }
           <td>${esc(v.color) || "—"}</td>
           <td>${esc(v.interior) || "—"}</td>
           <td class="vin"><span class="vinwrap">${esc(v.vin) || "—"}${copyBtn(v.vin)}</span></td>
-          <td>${v.arrived ? shortDate(parseIso(v.arrived)) + " " + parseIso(v.arrived).getFullYear() + (v.arrived > iso(new Date()) ? `<div class="hint">ešte nedorazilo</div>` : `<div class="age ${days > 30 && v.status === "sold" ? "old" : "hint"}">čaká ${days} ${daysWord(days)}</div>`) : "—"}</td>
           <td>${v.invoiced ? shortDate(parseIso(v.invoiced)) + " " + parseIso(v.invoiced).getFullYear() : `<span class="nofa">nefakturované</span>`}</td>
           <td><span class="pill" style="--stc:${st.color}">${st.label}</span></td>
           <td>${v.status === "delivered" ? `<span class="hint">—</span>` : prepLines(v, true)}</td>
