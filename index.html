@@ -130,6 +130,7 @@ table.stock .num { text-align: right; font-variant-numeric: tabular-nums; white-
 table.stock .vin { font-family: var(--font-mono); font-size: 12px; letter-spacing: .02em; white-space: nowrap; }
 table.stock .model { font-weight: 600; }
 .ptag { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 1px 6px; border-radius: 4px; background: var(--sunken); color: var(--muted); vertical-align: 1px; }
+.vehiclecard { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; }
 .age { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .age.old { color: var(--st-cancel); font-weight: 600; }
 .linkbtn { border: 0; background: none; padding: 0; color: var(--st-scheduled); font-weight: 600; text-align: left; }
@@ -609,7 +610,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
     const d = state.sheet.draft, v = id => $(id).value;
     d.model = v("s-modelsel"); d.trim = v("s-trim"); d.color = v("s-color"); d.interior = v("s-interior"); d.vin = v("s-vin").toUpperCase().replace(/\s+/g, "");
     d.arrived = v("s-arrived"); d.status = v("s-status");
-    d.customer = v("s-customer"); d.notes = v("s-notes");
+    d.customer = v("s-customer"); d.seller = v("s-seller"); d.notes = v("s-notes");
   }
   function checkStock(d) {
     const errs = [];
@@ -638,6 +639,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
         <div class="field"><label for="s-arrived">Na sklade od</label><input id="s-arrived" type="date" value="${esc(d.arrived)}"></div>
         <div class="field"><label for="s-status">Stav</label><select id="s-status">${Object.entries(STOCK_STATUS).map(([k, v]) => `<option value="${k}" ${d.status === k ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>
         <div class="field"><label for="s-customer">Zákazník</label><input id="s-customer" value="${esc(d.customer)}" autocomplete="off" placeholder="pri rezervácii / predaji"></div>
+        <div class="field"><label for="s-seller">Predajca</label><input id="s-seller" list="sellers" value="${esc(d.seller || "")}" autocomplete="off"></div>
         <div class="field full"><label for="s-notes">Poznámky</label><textarea id="s-notes" placeholder="Umiestnenie, príslušenstvo, poškodenia…">${esc(d.notes)}</textarea></div>
         ${s.errors.length ? `<div class="full">${s.errors.map(e => `<div class="err">${esc(e)}</div>`).join("")}</div>` : ""}
         <div class="full actions"><button type="submit" class="btn primary" ${state.canWrite && state.dbOk ? "" : "disabled"}>${d.id ? "Uložiť zmeny" : "Pridať na sklad"}</button>
@@ -717,7 +719,8 @@ table.preview tr.bad td { color: var(--st-cancel); }
         else { derived = "sold"; if (!d.customer) d.customer = client; }
       }
       const remarks = notesIdx.map(i => String(r[i] ?? "").trim()).filter(Boolean);
-      d.notes = [...remarks, seller && !normKey(seller).startsWith("sklad") && "Predajca: " + seller,
+      if (seller && !normKey(seller).startsWith("sklad") && !normKey(seller).startsWith("kontakt")) d.seller = seller;
+      d.notes = [...remarks, seller && !d.seller && "Predajca/pobočka: " + seller,
         client && derived !== "sold" && /rezerv/i.test(client) && "Klient: " + client, order && "Dodávka: " + order].filter(Boolean).join(" · ");
       if (!d.model) errors.push("chýba model");
       else if (!BYD_MODELS.includes(d.model)) errors.push("model nie je v zozname");
@@ -809,7 +812,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
           await stockCol.doc(r.existing.id).update({ ...patch, updatedAt: now });
         } else {
           await stockCol.doc().set({ model: d.model, trim: d.trim, color: d.color, interior: d.interior, vin: d.vin, arrived: d.arrived || iso(new Date()),
-            status: d.status || "stock", customer: d.customer, notes: d.notes, handoverId: "", createdAt: now, updatedAt: now });
+            status: d.status || "stock", customer: d.customer, seller: d.seller || "", notes: d.notes, handoverId: "", createdAt: now, updatedAt: now });
         }
         done++;
       } catch (e) {
@@ -852,9 +855,9 @@ table.preview tr.bad td { color: var(--st-cancel); }
     const draft = { id: null, customer: "", vehicle: "", exec: "", date: d, start: fmtMin(s), duration: DEFAULT_DURATION, bay: bay || 1, notes: "", status: "scheduled", checklist: {} };
     if (!bay) draft.bay = freeBayFor(draft, state.bookings);
     const sv = state.pickStockId && stockById(state.pickStockId);
-    if (sv) { draft.stockId = sv.id; draft.customer = sv.customer || ""; }
+    if (sv) { draft.stockId = sv.id; draft.customer = sv.customer || ""; draft.exec = sv.seller || ""; }
     state.pickStockId = "";
-    state.sheet = { mode: "edit", draft, errors: [] };
+    state.sheet = { mode: "edit", draft, errors: [], prevStockId: draft.stockId || "" };
     renderSheet();
   }
   function openDetail(id) { state.sheet = { mode: "detail", id, confirmDelete: false }; renderSheet(); }
@@ -875,13 +878,23 @@ table.preview tr.bad td { color: var(--st-cancel); }
       const d = s.draft, h = hoursFor(d.date);
       inner = `<div class="sheet-head"><h2>${d.id ? "Upraviť odovzdanie" : "Nové odovzdanie"}</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
       <form id="bookForm" class="form" novalidate>
-        <div class="field full"><label for="f-customer">Meno zákazníka</label><input id="f-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
-        <div class="field full"><label for="f-exec">Predajca</label><input id="f-exec" value="${esc(d.exec)}" autocomplete="off"></div>
         <div class="field full"><label for="f-stock">Vozidlo zo skladu</label><select id="f-stock">
           <option value="">— vyberte vozidlo —</option>
           ${state.stock.filter(v => v.id === d.stockId || (v.status !== "delivered" && (!v.handoverId || v.handoverId === d.id || !state.bookings.some(b => b.id === v.handoverId && b.status !== "cancelled"))))
             .map(v => `<option value="${esc(v.id)}" ${v.id === d.stockId ? "selected" : ""}>${esc(vehicleName(v))}${v.vin ? " · VIN …" + esc(v.vin.slice(-6)) : ""} (${STOCK_STATUS[v.status].label})</option>`).join("")}
-        </select>${state.stock.length ? (stockById(d.stockId) ? `<span class="hint">${esc(colorsOf(stockById(d.stockId)))}${stockById(d.stockId).vin ? " · VIN " + esc(stockById(d.stockId).vin) : ""}</span>` : "") : `<span class="hint">Sklad je prázdny. Najprv pridajte vozidlo v záložke Sklad.</span>`}</div>
+        </select>${state.stock.length ? "" : `<span class="hint">Sklad je prázdny. Najprv pridajte vozidlo v záložke Sklad.</span>`}</div>
+        ${stockById(d.stockId) ? (sv => `<dl class="facts vehiclecard full">
+          <dt>Model</dt><dd>${esc(sv.model)}${powertrain(sv.model) ? ` <span class="ptag">${powertrain(sv.model)}</span>` : ""}</dd>
+          ${sv.trim ? `<dt>Výbava</dt><dd>${esc(sv.trim)}</dd>` : ""}
+          <dt>Exteriér</dt><dd>${esc(sv.color) || "—"}</dd>
+          <dt>Interiér</dt><dd>${esc(sv.interior) || "—"}</dd>
+          <dt>VIN</dt><dd style="font-family:var(--font-mono)">${esc(sv.vin) || "—"}</dd>
+          <dt>Stav</dt><dd>${STOCK_STATUS[sv.status].label}${sv.customer ? " · " + esc(sv.customer) : ""}</dd>
+          ${sv.seller ? `<dt>Predajca</dt><dd>${esc(sv.seller)}</dd>` : ""}
+        </dl>`)(stockById(d.stockId)) : ""}
+        <div class="field full"><label for="f-customer">Meno zákazníka</label><input id="f-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
+        <div class="field full"><label for="f-exec">Predajca</label><input id="f-exec" list="sellers" value="${esc(d.exec)}" autocomplete="off" placeholder="Meno alebo skratka predajcu" required></div>
+        <datalist id="sellers">${[...new Set([...state.bookings.map(b => b.exec), ...state.stock.map(v => v.seller)].map(x => String(x || "").trim()).filter(Boolean))].sort().map(x => `<option value="${esc(x)}"></option>`).join("")}</datalist>
         <div class="field"><label for="f-date">Dátum</label><input id="f-date" type="date" value="${esc(d.date)}"></div>
         <div class="field"><label for="f-duration">Dĺžka</label><select id="f-duration">${DURATIONS.map(m => `<option value="${m}" ${m === d.duration ? "selected" : ""}>${m === 90 ? "1 h 30 min (štandard)" : (m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min")}</option>`).join("")}</select></div>
         <div class="field"><label for="f-start">Čas</label><select id="f-start" ${h ? "" : "disabled"}>${startOptions(d)}</select></div>
@@ -933,7 +946,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
       dz.addEventListener("dragleave", () => dz.classList.remove("over"));
       dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f && !s.running) readImportFile(f); });
     }
-    const first = $("sheetRoot").querySelector("#f-customer, #s-modelsel");
+    const first = $("sheetRoot").querySelector("#f-stock, #s-modelsel");
     if (first && !first.value) first.focus();
   }
 
@@ -1061,7 +1074,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
     }
     const b = s.mode === "detail" ? state.bookings.find(x => x.id === s.id) : null;
     if (!b) return;
-    if (e.target.closest("[data-edit]")) { state.sheet = { mode: "edit", draft: JSON.parse(JSON.stringify(b)), errors: [] }; renderSheet(); return; }
+    if (e.target.closest("[data-edit]")) { state.sheet = { mode: "edit", draft: JSON.parse(JSON.stringify(b)), errors: [], prevStockId: b.stockId || "" }; renderSheet(); return; }
     if (e.target.closest("[data-askdelete]")) { s.confirmDelete = true; renderSheet(); return; }
     if (e.target.closest("[data-keep]")) { s.confirmDelete = false; renderSheet(); return; }
     if (e.target.closest("[data-delete]")) {
@@ -1102,7 +1115,11 @@ table.preview tr.bad td { color: var(--st-cancel); }
       readForm();
       if (e.target.id === "f-stock") {
         const sv = stockById(s.draft.stockId);
-        if (sv && !s.draft.customer && sv.customer) s.draft.customer = sv.customer;
+        const prev = stockById(s.prevStockId || "");
+        const fromPrev = (field, own) => !s.draft[field] || (prev && s.draft[field] === (prev[own] || ""));
+        if (fromPrev("customer", "customer")) s.draft.customer = sv ? sv.customer || "" : "";
+        if (fromPrev("exec", "seller")) s.draft.exec = sv ? sv.seller || "" : "";
+        s.prevStockId = s.draft.stockId;
         renderSheet();
       }
       if (e.target.id === "f-date" || e.target.id === "f-duration") renderSheet();
@@ -1125,7 +1142,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
       s.errors = checkStock(d);
       if (s.errors.length) { renderSheet(); return; }
       const body = { model: canonicalModel(d.model), trim: d.trim.trim(), color: d.color.trim(), interior: d.interior.trim(), vin: d.vin, arrived: d.arrived,
-        status: d.status, customer: d.customer.trim(), notes: d.notes.trim(),
+        status: d.status, customer: d.customer.trim(), seller: (d.seller || "").trim(), notes: d.notes.trim(),
         handoverId: d.handoverId || "", updatedAt: new Date().toISOString() };
       try {
         if (d.id) { await stockCol.doc(d.id).set({ ...body, createdAt: d.createdAt || body.updatedAt }); toast("Zmeny uložené"); }
@@ -1139,6 +1156,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
     const d = s.draft;
     s.errors = checkBooking(d, state.bookings);
     const chosen = stockById(d.stockId);
+    if (!d.exec.trim()) s.errors.unshift("Zadajte predajcu.");
     if (!chosen) s.errors.unshift("Vyberte vozidlo zo skladu.");
     if (s.errors.length) { renderSheet(); return; }
     d.vehicle = vehicleName(chosen);
@@ -1191,7 +1209,7 @@ table.preview tr.bad td { color: var(--st-cancel); }
         const x = d.data() || {};
         return { id: d.id, model: String(x.model || "Bez modelu"), trim: String(x.trim || ""), color: String(x.color || ""), interior: String(x.interior || ""), vin: String(x.vin || ""),
           arrived: /^\d{4}-\d\d-\d\d$/.test(x.arrived) ? x.arrived : "",
-          status: STOCK_STATUS[x.status] ? x.status : "stock", customer: String(x.customer || ""), notes: String(x.notes || ""),
+          status: STOCK_STATUS[x.status] ? x.status : "stock", customer: String(x.customer || ""), seller: String(x.seller || ""), notes: String(x.notes || ""),
           handoverId: String(x.handoverId || ""), createdAt: x.createdAt };
       });
       if (state.view === "stock") { renderStockSummary(); renderStock(); }
