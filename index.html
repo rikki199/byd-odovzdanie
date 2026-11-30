@@ -1373,6 +1373,13 @@ table.preview tr.skip td { color: var(--muted); }
     } catch (err) { writeFailed(err); }
   });
 
+  // Open the calendar when a date field is clicked anywhere, not only on its icon.
+  document.addEventListener("click", e => {
+    const el = e.target;
+    if (el instanceof HTMLInputElement && el.type === "date" && !el.disabled && !el.readOnly && typeof el.showPicker === "function") {
+      try { el.showPicker(); } catch (_) {}
+    }
+  });
   // Copy VIN: runs before the row/sheet click handlers so the click does not also open the vehicle.
   document.addEventListener("click", async e => {
     const btn = e.target.closest("[data-copy]"); if (!btn) return;
