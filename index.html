@@ -144,10 +144,13 @@ table.stock .model { font-weight: 600; }
 .prep-done { color: var(--st-ready); }
 .prep-plan { color: var(--ink); }
 .prep-none { color: var(--muted); }
+.prep-skip { color: var(--muted); font-style: italic; }
 .prep-late { color: var(--st-cancel); font-weight: 600; }
 .prepgrid { display: grid; grid-template-columns: 80px 1fr 130px auto; gap: 8px 10px; align-items: center; }
 .prepgrid input[type=date], .prepgrid input[type=time] { border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; background: var(--bg); min-width: 0; width: 100%; }
 .prepgrid .lbl { font-weight: 600; }
+.prepgrid .donebox { display: flex; flex-direction: column; gap: 2px; }
+.prepgrid input:disabled { opacity: .45; }
 .prepgrid label.done { display: flex; gap: 6px; align-items: center; font-size: 13px; white-space: nowrap; }
 @media (max-width: 440px) { .prepgrid { grid-template-columns: 1fr 1fr; } .prepgrid .lbl { grid-column: 1 / -1; } }
 .age { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -423,8 +426,8 @@ table.preview tr.skip td { color: var(--muted); }
     return PREP.map(([k, label, mins]) => {
       const t = pr[k] || {};
       const late = t.date && ho && (t.date + " " + (prepEnd(t, mins) || "00:00")) > (ho.date + " " + ho.start);
-      const cls = t.done ? "prep-done" : late ? "prep-late" : t.date ? "prep-plan" : "prep-none";
-      const txt = t.done ? "hotové" : t.date ? prepWhen(t, mins) + (late ? " · po odovzdaní!" : "") : "nenaplánované";
+      const cls = t.skip ? "prep-skip" : t.done ? "prep-done" : late ? "prep-late" : t.date ? "prep-plan" : "prep-none";
+      const txt = t.skip ? "klient nechce" : t.done ? "hotové" : t.date ? prepWhen(t, mins) + (late ? " · po odovzdaní!" : "") : "nenaplánované";
       return compact ? `<div class="prep ${cls}"><b>${label}</b> ${esc(txt)}</div>` : `<dt>${label}</dt><dd class="prep ${cls}">${esc(txt)}</dd>`;
     }).join("");
   }
@@ -669,6 +672,7 @@ table.preview tr.skip td { color: var(--muted); }
     d.customer = v("s-customer"); d.seller = v("s-seller"); d.notes = v("s-notes");
     d.prep = {};
     PREP.forEach(([k]) => { d.prep[k] = { date: v(`p-${k}-date`), time: v(`p-${k}-time`), done: $(`p-${k}-done`).checked }; });
+    if ($("p-tires-skip") && $("p-tires-skip").checked) d.prep.tires = { date: "", time: "", done: false, skip: true };
   }
   function checkStock(d) {
     const errs = [];
@@ -717,9 +721,10 @@ table.preview tr.skip td { color: var(--muted); }
         <div class="field full"><div class="section-title" style="margin:6px 0 2px">Príprava vozidla</div>
           <div class="prepgrid">${PREP.map(([k, label, mins]) => { const t = prepOf(d)[k] || {}; return `
             <span class="lbl">${label}<span class="hint" style="display:block;font-weight:400">${mins === 90 ? "1,5 h" : mins / 60 + " h"}</span></span>
-            <input type="date" id="p-${k}-date" value="${esc(t.date || "")}" aria-label="${label} – dátum">
-            <input type="time" id="p-${k}-time" step="900" value="${esc(t.time || "")}" aria-label="${label} – čas">
-            <label class="done"><input type="checkbox" id="p-${k}-done" ${t.done ? "checked" : ""}> hotové</label>`; }).join("")}
+            <input type="date" id="p-${k}-date" value="${esc(t.date || "")}" aria-label="${label} – dátum" ${t.skip ? "disabled" : ""}>
+            <input type="time" id="p-${k}-time" step="900" value="${esc(t.time || "")}" aria-label="${label} – čas" ${t.skip ? "disabled" : ""}>
+            <div class="donebox"><label class="done"><input type="checkbox" id="p-${k}-done" ${t.done ? "checked" : ""} ${t.skip ? "disabled" : ""}> hotové</label>${k === "tires" ? `
+              <label class="done"><input type="checkbox" id="p-tires-skip" ${t.skip ? "checked" : ""}> nechce</label>` : ""}</div>`; }).join("")}
           </div>
           ${handoverOf(d) ? `<span class="hint">Odovzdanie je naplánované na ${esc(fmtWhen({ date: handoverOf(d).date, time: handoverOf(d).start }))}. Príprava musí skončiť skôr. PDI trvá 1,5 h, prezutie a umytie po 1 h.</span>` : `<span class="hint">Zadajte dátum a čas začiatku. PDI trvá 1,5 h, prezutie a umytie po 1 h. Keď je krok hotový, zaškrtnite „hotové“.</span>`}
         </div>
@@ -1029,7 +1034,7 @@ table.preview tr.skip td { color: var(--muted); }
       ${s.confirmDelete ? `<div class="confirm"><span>Natrvalo vymazať toto odovzdanie?</span><button class="btn danger" data-delete>Vymazať</button><button class="btn" data-keep>Ponechať</button></div>` : ""}
       <div class="checks"><h3 class="section-title">Kontrolný zoznam odovzdania</h3>
         ${CHECKLIST.map(g => `<div class="checkgroup"><div class="hint" style="font-weight:600;margin-bottom:2px">${g.group}</div><ul>
-          ${g.items.map(([k, lbl]) => `<li><label><input type="checkbox" id="ck-${k}" data-check="${k}" ${c[k] ? "checked" : ""} ${dis}><span>${lbl}${CHECK_PREP[k] ? ` <span class="hint">· prepojené s prípravou vozidla</span>` : ""}</span></label></li>`).join("")}
+          ${g.items.map(([k, lbl]) => `<li><label><input type="checkbox" id="ck-${k}" data-check="${k}" ${c[k] ? "checked" : ""} ${dis}><span>${lbl}${CHECK_PREP[k] ? (k === "tires" && sv && (prepOf(sv).tires || {}).skip ? ` <span class="hint">· klient nechce prezutie</span>` : ` <span class="hint">· prepojené s prípravou vozidla</span>`) : ""}</span></label></li>`).join("")}
         </ul></div>`).join("")}
       </div>`;
     }
@@ -1202,6 +1207,7 @@ table.preview tr.skip td { color: var(--muted); }
   $("sheetRoot").addEventListener("change", async e => {
     const s = state.sheet; if (!s) return;
     if (s.mode === "stockEdit") {
+      if (e.target.id === "p-tires-skip") ["p-tires-date", "p-tires-time", "p-tires-done"].forEach(id => { $(id).disabled = e.target.checked; if (e.target.checked && id === "p-tires-done") $(id).checked = false; });
       return;
     }
     if (s.mode === "import") { if (e.target.id === "importFile" && e.target.files[0]) readImportFile(e.target.files[0]); return; }
@@ -1248,7 +1254,7 @@ table.preview tr.skip td { color: var(--muted); }
           const ho = handoverOf(d);
           if (ho) {
             const patch = {};
-            Object.entries(PREP_CHECK).forEach(([pk, ck]) => { const done = !!((body.prep[pk] || {}).done); if (!!(ho.checklist || {})[ck] !== done) patch["checklist." + ck] = done; });
+            Object.entries(PREP_CHECK).forEach(([pk, ck]) => { const done = !!((body.prep[pk] || {}).done || (body.prep[pk] || {}).skip); if (!!(ho.checklist || {})[ck] !== done) patch["checklist." + ck] = done; });
             if (Object.keys(patch).length) { try { await col.doc(ho.id).update({ ...patch, updatedAt: new Date().toISOString() }); } catch (_) {} }
           }
         }
@@ -1268,7 +1274,7 @@ table.preview tr.skip td { color: var(--muted); }
     d.vehicle = vehicleName(chosen);
     const body = { customer: d.customer.trim(), vehicle: d.vehicle, exec: d.exec.trim(),
       date: d.date, start: d.start, duration: d.duration, bay: d.bay, notes: d.notes.trim(), status: d.status || "scheduled",
-      checklist: (() => { const c = { ...(d.checklist || {}) }; Object.entries(PREP_CHECK).forEach(([pk, ck]) => { if ((prepOf(chosen)[pk] || {}).done) c[ck] = true; }); return c; })(),
+      checklist: (() => { const c = { ...(d.checklist || {}) }; Object.entries(PREP_CHECK).forEach(([pk, ck]) => { if ((prepOf(chosen)[pk] || {}).done || (prepOf(chosen)[pk] || {}).skip) c[ck] = true; }); return c; })(),
       stockId: d.stockId || "", updatedAt: new Date().toISOString() };
     const prevStock = d.id ? ((state.bookings.find(x => x.id === d.id) || {}).stockId || "") : "";
     try {
