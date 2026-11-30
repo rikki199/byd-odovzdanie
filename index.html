@@ -244,7 +244,7 @@ table.preview tr.skip td { color: var(--muted); }
       <button id="vStock" aria-pressed="false">Zoznam vozidiel</button>
     </div>
     <button class="btn primary" id="newBtn">+ Nové odovzdanie</button>
-    <div class="group" id="userBox" hidden><span class="hint" id="userEmail"></span><button class="btn" id="logoutBtn">Odhlásiť</button></div>
+    <div class="group" id="userBox" hidden><span class="hint" id="userEmail"></span><button class="btn" id="pwBtn">Zmeniť heslo</button><button class="btn" id="logoutBtn">Odhlásiť</button></div>
   </div>
 </header>
 
@@ -267,7 +267,9 @@ table.preview tr.skip td { color: var(--muted); }
     </form>
     <form id="passForm" class="login-form" novalidate hidden>
       <div class="field"><label for="l-newpass">Nové heslo (aspoň 8 znakov)</label><input id="l-newpass" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="l-newpass2">Zopakujte nové heslo</label><input id="l-newpass2" type="password" autocomplete="new-password" minlength="8" required></div>
       <button type="submit" class="btn primary" id="passBtn">Uložiť nové heslo</button>
+      <button type="button" class="btn" id="passCancel" hidden>Zrušiť</button>
     </form>
     <div class="err" id="loginErr"></div>
   </div>
@@ -1287,13 +1289,16 @@ table.preview tr.skip td { color: var(--muted); }
     const showLogin = mode => {
       $("login").hidden = !mode;
       $("loginForm").hidden = mode !== "login";
-      $("passForm").hidden = mode !== "newpass";
-      $("loginSub").textContent = mode === "newpass" ? "Nastavte si nové heslo" : "Prihláste sa svojím pracovným e-mailom";
+      $("passForm").hidden = mode !== "newpass" && mode !== "change";
+      $("passCancel").hidden = mode !== "change";
+      $("loginSub").textContent = mode === "newpass" || mode === "change" ? "Nastavte si nové heslo" : "Prihláste sa svojím pracovným e-mailom";
       $("loginErr").textContent = "";
-      if (mode) setTimeout(() => $(mode === "newpass" ? "l-newpass" : "l-email").focus(), 0);
+      $("l-newpass").value = ""; $("l-newpass2").value = "";
+      if (mode) setTimeout(() => $(mode === "login" ? "l-email" : "l-newpass").focus(), 0);
     };
     const LOGIN_ERRORS = { "Invalid login credentials": "Nesprávny e-mail alebo heslo.", "Email not confirmed": "Účet ešte nie je potvrdený. Požiadajte správcu.",
-      "Email rate limit exceeded": "Príliš veľa pokusov. Skúste to neskôr." };
+      "Email rate limit exceeded": "E-mailov na zmenu hesla bolo odoslaných priveľa. Skúste to o hodinu alebo kontaktujte správcu.",
+      "For security purposes, you can only request this after 60 seconds.": "Ďalší e-mail môžete poslať až o minútu." };
     sb.auth.onAuthStateChange((event, session) => {
       // Supabase calls must not run inside this callback, so defer them.
       setTimeout(() => {
@@ -1320,21 +1325,41 @@ table.preview tr.skip td { color: var(--muted); }
       const email = $("l-email").value.trim();
       if (!email) { $("loginErr").textContent = "Najprv zadajte svoj e-mail."; return; }
       const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-      if (error) $("loginErr").textContent = LOGIN_ERRORS[error.message] || "E-mail sa nepodarilo odoslať. Skúste to neskôr.";
-      else { $("loginErr").textContent = ""; toast("Ak účet existuje, poslali sme e-mail na zmenu hesla."); }
+      if (error) $("loginErr").textContent = LOGIN_ERRORS[error.message] || (/seconds/i.test(error.message) ? "Ďalší e-mail môžete poslať až o minútu." : "E-mail sa nepodarilo odoslať. Kontaktujte správcu.");
+      else { $("loginErr").textContent = "Ak účet existuje, poslali sme e-mail na zmenu hesla. Odkaz otvorte v tomto istom prehliadači. Ak e-mail nepríde do 10 minút (pozrite aj spam), kontaktujte správcu."; }
     });
     $("passForm").addEventListener("submit", async e => {
       e.preventDefault();
       const pw = $("l-newpass").value;
       if (pw.length < 8) { $("loginErr").textContent = "Heslo musí mať aspoň 8 znakov."; return; }
+      if (pw !== $("l-newpass2").value) { $("loginErr").textContent = "Heslá sa nezhodujú."; return; }
       $("passBtn").disabled = true;
       const { error } = await sb.auth.updateUser({ password: pw });
       $("passBtn").disabled = false;
-      if (error) { $("loginErr").textContent = "Heslo sa nepodarilo zmeniť. Skúste to znova."; return; }
+      if (error) {
+        $("loginErr").textContent = /same|different from the old/i.test(error.message) ? "Nové heslo musí byť iné ako staré."
+          : /weak|characters|length/i.test(error.message) ? "Heslo je príliš slabé. Použite aspoň 8 znakov, písmená aj číslice."
+          : /session|expired|jwt/i.test(error.message) ? "Prihlásenie vypršalo. Prihláste sa znova a heslo zmeňte v aplikácii."
+          : "Heslo sa nepodarilo zmeniť. Skúste to znova.";
+        return;
+      }
       recovering = false; $("l-newpass").value = ""; showLogin(null); toast("Heslo je zmenené");
       history.replaceState(null, "", location.pathname);
     });
     $("logoutBtn").addEventListener("click", () => sb.auth.signOut());
+    $("pwBtn").addEventListener("click", () => showLogin("change"));
+    $("passCancel").addEventListener("click", () => showLogin(null));
+    // A recovery link that expired or was already used comes back with an error in the address.
+    const urlErr = new URLSearchParams(location.hash.slice(1) + "&" + location.search.slice(1));
+    if (urlErr.get("error_code") || urlErr.get("error")) {
+      setTimeout(() => {
+        showLogin("login");
+        $("loginErr").textContent = /expired/i.test(urlErr.get("error_code") || urlErr.get("error_description") || "")
+          ? "Odkaz na zmenu hesla vypršal alebo už bol použitý. Požiadajte o nový cez „Zabudli ste heslo?“."
+          : "Odkaz na zmenu hesla nefunguje. Požiadajte o nový alebo kontaktujte správcu.";
+        history.replaceState(null, "", location.pathname);
+      }, 300);
+    }
   }
 
   window.__handoverTest = { validStarts, checkBooking, fmtMin };
