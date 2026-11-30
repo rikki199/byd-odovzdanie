@@ -94,8 +94,8 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 .notice { margin-top: 4px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--sunken); color: var(--muted); }
 
 /* Week board */
-.board-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 32px; }
-.board { display: grid; grid-template-columns: 56px repeat(6, minmax(150px, 1fr)); min-width: 960px; }
+.board-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 32px; }
+.board { display: grid; grid-template-columns: 56px repeat(6, minmax(150px, 1fr)); min-width: 960px; padding-bottom: 12px; } /* room for the 18:00 label */
 .dayhead { position: sticky; top: 0; padding: 10px 10px 8px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--surface); }
 .dayhead .dn { font-family: var(--font-display); font-weight: 700; font-size: 14px; }
 .dayhead .dd { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
