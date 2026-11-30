@@ -153,6 +153,10 @@ table.stock .model { font-weight: 600; }
 .prepgrid input:disabled { opacity: .45; }
 .prepgrid label.done { display: flex; gap: 6px; align-items: center; font-size: 13px; white-space: nowrap; }
 @media (max-width: 440px) { .prepgrid { grid-template-columns: 1fr 1fr; } .prepgrid .lbl { grid-column: 1 / -1; } }
+.vinwrap { display: inline-flex; align-items: center; gap: 6px; }
+.copybtn { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 6px; padding: 3px 5px; line-height: 0; }
+.copybtn:hover { color: var(--ink); border-color: var(--muted); }
+.copybtn.ok { color: var(--st-ready); border-color: var(--st-ready); }
 .age { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .age.old { color: var(--st-cancel); font-weight: 600; }
 .linkbtn { border: 0; background: none; padding: 0; color: var(--st-scheduled); font-weight: 600; text-align: left; }
@@ -412,6 +416,8 @@ table.preview tr.skip td { color: var(--muted); }
   const vehicleName = v => [v.model, v.trim, v.color].filter(Boolean).join(" · ");
   const colorsOf = v => [v.color && "exteriér " + v.color, v.interior && "interiér " + v.interior].filter(Boolean).join(", ");
   const stockById = id => state.stock.find(v => v.id === id);
+  const COPY_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>`;
+  const copyBtn = vin => vin ? `<button type="button" class="copybtn" data-copy="${esc(vin)}" title="Kopírovať VIN" aria-label="Kopírovať VIN ${esc(vin)}">${COPY_ICON}</button>` : "";
   // Vehicle preparation before handover: PDI, tyre change, wash — each planned for a date and time.
   const PREP = [["pdi", "PDI", 90], ["tires", "Prezutie", 60], ["wash", "Umytie", 60]]; // [key, label, minutes]
   const prepEnd = (t, mins) => t && t.time ? fmtMin(toMin(t.time) + mins) : "";
@@ -650,7 +656,7 @@ table.preview tr.skip td { color: var(--muted); }
           <td><div class="model">${esc(v.model)}${powertrain(v.model) ? ` <span class="ptag">${powertrain(v.model)}</span>` : ""}</div>${v.trim ? `<div class="hint">${esc(v.trim)}</div>` : ""}</td>
           <td>${esc(v.color) || "—"}</td>
           <td>${esc(v.interior) || "—"}</td>
-          <td class="vin">${esc(v.vin) || "—"}</td>
+          <td class="vin"><span class="vinwrap">${esc(v.vin) || "—"}${copyBtn(v.vin)}</span></td>
           <td>${v.arrived ? shortDate(parseIso(v.arrived)) + " " + parseIso(v.arrived).getFullYear() + (v.arrived > iso(new Date()) ? `<div class="hint">ešte nedorazilo</div>` : `<div class="age ${days > 30 && v.status === "sold" ? "old" : "hint"}">čaká ${days} ${daysWord(days)}</div>`) : "—"}</td>
           <td><span class="pill" style="--stc:${st.color}">${st.label}</span></td>
           <td>${v.status === "delivered" ? `<span class="hint">—</span>` : prepLines(v, true)}</td>
@@ -986,7 +992,7 @@ table.preview tr.skip td { color: var(--muted); }
           ${sv.trim ? `<dt>Výbava</dt><dd>${esc(sv.trim)}</dd>` : ""}
           <dt>Exteriér</dt><dd>${esc(sv.color) || "—"}</dd>
           <dt>Interiér</dt><dd>${esc(sv.interior) || "—"}</dd>
-          <dt>VIN</dt><dd style="font-family:var(--font-mono)">${esc(sv.vin) || "—"}</dd>
+          <dt>VIN</dt><dd><span class="vinwrap" style="font-family:var(--font-mono)">${esc(sv.vin) || "—"}${copyBtn(sv.vin)}</span></dd>
           <dt>Stav</dt><dd>${STOCK_STATUS[sv.status].label}${sv.customer ? " · " + esc(sv.customer) : ""}</dd>
           ${sv.seller ? `<dt>Predajca</dt><dd>${esc(sv.seller)}</dd>` : ""}
         </dl>`)(stockById(d.stockId)) : ""}
@@ -1021,7 +1027,7 @@ table.preview tr.skip td { color: var(--muted); }
         ${sv ? `<dt>Vozidlo</dt><dd>${esc(sv.model)}${sv.trim ? " " + esc(sv.trim) : ""}</dd>
         ${colorsOf(sv) ? `<dt>Farba</dt><dd>${esc(colorsOf(sv))}</dd>` : ""}
         ${prepLines(sv, false)}
-        <dt>VIN</dt><dd><span style="font-family:var(--font-mono)">${esc(sv.vin) || "—"}</span> · <button class="linkbtn" data-openstock="${esc(sv.id)}">Otvoriť kartu vozidla</button></dd>` : (b.vehicle ? `<dt>Vozidlo</dt><dd>${esc(b.vehicle)}</dd>` : "")}
+        <dt>VIN</dt><dd><span class="vinwrap" style="font-family:var(--font-mono)">${esc(sv.vin) || "—"}${copyBtn(sv.vin)}</span> · <button class="linkbtn" data-openstock="${esc(sv.id)}">Otvoriť kartu vozidla</button></dd>` : (b.vehicle ? `<dt>Vozidlo</dt><dd>${esc(b.vehicle)}</dd>` : "")}
         ${b.exec ? `<dt>Predajca</dt><dd>${esc(b.exec)}</dd>` : ""}
         ${b.notes ? `<dt>Poznámky</dt><dd style="white-space:pre-wrap">${esc(b.notes)}</dd>` : ""}
       </dl>
@@ -1290,6 +1296,19 @@ table.preview tr.skip td { color: var(--muted); }
     } catch (err) { writeFailed(err); }
   });
 
+  // Copy VIN: runs before the row/sheet click handlers so the click does not also open the vehicle.
+  document.addEventListener("click", async e => {
+    const btn = e.target.closest("[data-copy]"); if (!btn) return;
+    e.preventDefault(); e.stopPropagation();
+    const text = btn.dataset.copy;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {
+      const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); try { ok = document.execCommand("copy"); } catch (_) {} ta.remove();
+    }
+    if (ok) { btn.classList.add("ok"); setTimeout(() => btn.classList.remove("ok"), 1200); toast("VIN skopírovaný: " + text); }
+    else toast("Kopírovanie zlyhalo. Označte VIN a stlačte Ctrl + C.");
+  }, true);
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     if (state.sheet && state.sheet.running) return;
