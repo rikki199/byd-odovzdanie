@@ -582,7 +582,7 @@ table.preview tr.skip td { color: var(--muted); }
     const rows = state.stock.filter(stockMatches).sort((a, b) => (a.arrived || "9").localeCompare(b.arrived || "9"));
     if (!rows.length) { el.innerHTML = `<div class="empty"><h3>Nič sa nenašlo</h3><p>Skúste iný filter alebo hľadaný výraz.</p></div>`; return; }
     el.innerHTML = `<div class="table-scroll"><table class="stock"><thead><tr>
-        <th>Model</th><th>Exteriér</th><th>Interiér</th><th>VIN</th><th>Príchod</th><th>Stav</th><th>Zákazník / odovzdanie</th>
+        <th>Model</th><th>Exteriér</th><th>Interiér</th><th>VIN</th><th>Príchod</th><th>Stav</th><th>Zákazník / predajca / odovzdanie</th>
       </tr></thead><tbody>${rows.map(v => {
         const st = STOCK_STATUS[v.status], days = daysSince(v.arrived);
         const ho = v.handoverId ? state.bookings.find(b => b.id === v.handoverId && b.status !== "cancelled") : null;
@@ -593,7 +593,7 @@ table.preview tr.skip td { color: var(--muted); }
           <td class="vin">${esc(v.vin) || "—"}</td>
           <td>${v.arrived ? shortDate(parseIso(v.arrived)) + " " + parseIso(v.arrived).getFullYear() + (v.arrived > iso(new Date()) ? `<div class="hint">ešte nedorazilo</div>` : `<div class="age ${days > 30 && v.status === "sold" ? "old" : "hint"}">čaká ${days} ${daysWord(days)}</div>`) : "—"}</td>
           <td><span class="pill" style="--stc:${st.color}">${st.label}</span></td>
-          <td>${v.customer ? esc(v.customer) : ""}${ho ? `<div><button class="linkbtn" data-openho="${esc(ho.id)}">Odovzdanie ${SHORT_DAYS[parseIso(ho.date).getDay()]} ${shortDate(parseIso(ho.date))} ${esc(ho.start)}</button></div>` : (v.status !== "delivered" && state.canWrite ? `<div><button class="linkbtn" data-planstock="${esc(v.id)}">Naplánovať odovzdanie</button></div>` : "")}</td>
+          <td>${v.customer ? esc(v.customer) : ""}${v.seller ? `<div class="hint">predajca ${esc(v.seller)}</div>` : ""}${ho ? `<div><button class="linkbtn" data-openho="${esc(ho.id)}">Odovzdanie ${SHORT_DAYS[parseIso(ho.date).getDay()]} ${shortDate(parseIso(ho.date))} ${esc(ho.start)}</button></div>` : (v.status !== "delivered" && state.canWrite ? `<div><button class="linkbtn" data-planstock="${esc(v.id)}">Naplánovať odovzdanie</button></div>` : "")}</td>
         </tr>`;
       }).join("")}</tbody></table></div>`;
   }
@@ -651,17 +651,17 @@ table.preview tr.skip td { color: var(--muted); }
   const IMPORT_COLS = [
     ["model", "Model", ["model", "vozidlo", "typ", "typvozidla"]],
     ["trim", "Výbava", ["vybava", "verzia", "trim", "vybavaverzia", "version"]],
-    ["color", "Farba exteriér", ["farba", "color", "farbakaroserie", "lak", "externalcolor", "exteriorcolor"]],
-    ["interior", "Farba interiér", ["internalcolor", "interiorcolor", "interier", "farbainterieru", "farbainterier"]],
+    ["color", "Farba exteriér", ["farba", "color", "farbakaroserie", "lak", "externalcolor", "exteriorcolor", "exterier", "farbaexterier", "farbaexterieru", "exteriernafarba"]],
+    ["interior", "Farba interiér", ["internalcolor", "interiorcolor", "interier", "farbainterieru", "farbainterier", "interiernafarba"]],
     ["vin", "VIN", ["vin", "vinkod", "cislopodvozku", "podvozok", "vinnumber"]],
     ["arrived", "Dátum príchodu", ["naskladeod", "datumprijatia", "prijate", "naskladnenie", "datumnaskladnenia", "datum", "estimatedgateindate", "gateindate", "datumprichodu"]],
     ["status", "Stav", ["stav", "status"]],
     ["customer", "Zákazník", ["zakaznik", "customer", "meno"]],
     ["notes", "Poznámky", ["poznamky", "poznamka", "notes", "orderremark", "vehicleremark"]],
     // Extra columns of the BYD "Inbound Vehicle List"; they fill status, customer and notes.
-    ["seller", "Predajca", ["predajcapobockasklad", "predajca", "seller"], true],
+    ["seller", "Predajca", ["predajca", "predajcapobockasklad", "seller", "obchodnik"]],
     ["client", "Klient", ["klientpobockasklad", "klient"], true],
-    ["order", "Číslo dodávky", ["stockmovementnumber"], true],
+    ["order", "Číslo objednávky", ["stockmovementnumber", "cisloobjednavky", "objednavka", "ordernumber"], true],
   ];
   const normKey = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
   function toIsoDate(v) {
@@ -720,7 +720,7 @@ table.preview tr.skip td { color: var(--muted); }
       const remarks = notesIdx.map(i => String(r[i] ?? "").trim()).filter(Boolean);
       if (seller && !normKey(seller).startsWith("sklad") && !normKey(seller).startsWith("kontakt")) d.seller = seller;
       d.notes = [...remarks, seller && !d.seller && "Predajca/pobočka: " + seller,
-        client && derived !== "sold" && /rezerv/i.test(client) && "Klient: " + client, order && "Dodávka: " + order].filter(Boolean).join(" · ");
+        client && derived !== "sold" && /rezerv/i.test(client) && "Klient: " + client, order && "Objednávka: " + order].filter(Boolean).join(" · ");
       if (!d.model) errors.push("chýba model");
       else if (!BYD_MODELS.includes(d.model)) errors.push("model nie je v zozname");
       if (d.vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(d.vin)) errors.push("neplatný VIN");
