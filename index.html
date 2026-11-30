@@ -122,6 +122,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 .nowline::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 /* Stock list */
 .stocktools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.sellersel { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); font-weight: 500; }
 .stocktools input { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); flex: 1 1 240px; min-width: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -399,7 +400,7 @@ table.preview tr.skip td { color: var(--muted); }
     loaded: false, stale: false, dbOk: true, canWrite: true,
     sheet: null,
     picking: false,
-    stock: [], stockFilter: "active", stockQuery: "", pickStockId: "",
+    stock: [], stockFilter: "active", stockQuery: "", stockSeller: (() => { try { return localStorage.getItem("stockSeller") || ""; } catch (_) { return ""; } })(), pickStockId: "",
   };
   let stockCol = null;
   const STOCK_STATUS = {
@@ -604,7 +605,10 @@ table.preview tr.skip td { color: var(--muted); }
   }
 
   // ---------- Stock list ----------
+  const sellerKey = x => String(x || "").trim().toUpperCase();
+  const bySeller = v => !state.stockSeller || (state.stockSeller === "__none" ? !sellerKey(v.seller) : sellerKey(v.seller) === state.stockSeller);
   function stockMatches(v) {
+    if (!bySeller(v)) return false;
     const f = state.stockFilter;
     if (f === "active" && v.status === "delivered") return false;
     if (f !== "active" && f !== "all" && v.status !== f) return false;
@@ -628,12 +632,19 @@ table.preview tr.skip td { color: var(--muted); }
   }
 
   function renderStock() {
+    // a remembered salesperson who no longer has vehicles would leave the list empty
+    if (state.loaded && state.stockSeller && state.stockSeller !== "__none" && !state.stock.some(v => sellerKey(v.seller) === state.stockSeller)) state.stockSeller = "";
     const counts = {};
-    STOCK_FILTERS.forEach(([k]) => { counts[k] = state.stock.filter(v => k === "all" || (k === "active" ? v.status !== "delivered" : v.status === k)).length; });
+    STOCK_FILTERS.forEach(([k]) => { counts[k] = state.stock.filter(v => bySeller(v)).filter(v => k === "all" || (k === "active" ? v.status !== "delivered" : v.status === k)).length; });
     const hadFocus = document.activeElement && document.activeElement.id === "stockSearch";
     const caret = hadFocus ? document.activeElement.selectionStart : 0;
     $("view").innerHTML = `<div class="stocktools">
         <input id="stockSearch" type="search" placeholder="Hľadať model, farbu, VIN, zákazníka…" value="${esc(state.stockQuery)}" aria-label="Hľadať vo vozidlách">
+        <select id="stockSeller" aria-label="Filtrovať podľa predajcu" class="sellersel">
+          <option value="">Všetci predajcovia</option>
+          ${[...new Set(state.stock.map(v => sellerKey(v.seller)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "sk")).map(x => `<option value="${esc(x)}" ${state.stockSeller === x ? "selected" : ""}>Predajca ${esc(x)} (${state.stock.filter(v => sellerKey(v.seller) === x && (state.stockFilter === "all" || (state.stockFilter === "active" ? v.status !== "delivered" : v.status === state.stockFilter))).length})</option>`).join("")}
+          ${state.stock.some(v => !sellerKey(v.seller)) ? `<option value="__none" ${state.stockSeller === "__none" ? "selected" : ""}>Bez predajcu</option>` : ""}
+        </select>
         <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať z Excelu</button>
         <div class="chips">${STOCK_FILTERS.map(([k, l]) => `<button class="chip" data-sfilter="${k}" aria-pressed="${state.stockFilter === k}">${l}<b>${counts[k]}</b></button>`).join("")}</div>
       </div><div id="stockList"></div>`;
@@ -1175,6 +1186,7 @@ table.preview tr.skip td { color: var(--muted); }
   });
   $("view").addEventListener("input", e => {
     if (e.target.id === "stockSearch") { state.stockQuery = e.target.value; renderStockList(); }
+    if (e.target.id === "stockSeller") { state.stockSeller = e.target.value; try { localStorage.setItem("stockSeller", state.stockSeller); } catch (_) {} renderStock(); }
   });
   $("view").addEventListener("mouseleave", () => { const g = $("view").querySelector(".ghost"); if (g) g.remove(); });
 
