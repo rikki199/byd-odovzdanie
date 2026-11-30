@@ -804,7 +804,7 @@ table.preview tr.skip td { color: var(--muted); }
   async function runImport() {
     const s = state.sheet; if (!s || s.mode !== "import" || !s.plan || s.running) return;
     const rows = s.plan.rows.filter(r => r.action === "new" || r.action === "update");
-    let done = 0, failed = 0;
+    let done = 0, failed = 0, firstErr = null;
     for (const r of rows) {
       s.running = `Nahrávam ${done + 1} / ${rows.length}…`; renderSheet();
       const now = new Date().toISOString();
@@ -820,12 +820,16 @@ table.preview tr.skip td { color: var(--muted); }
         }
         done++;
       } catch (e) {
-        failed++;
-        if (e && (e.code === "invalid_argument" || e.code === "quota_exceeded" || e.code === "revoked")) { writeFailed(e); break; }
+        failed++; firstErr = firstErr || e;
+        if (e && (e.code === "invalid_argument" || e.code === "permission-denied" || e.code === "quota_exceeded" || e.code === "revoked")) { failed = rows.length - done; break; }
       }
     }
-    closeSheet();
-    toast(failed ? `Nahraté: ${done}, nepodarilo sa: ${failed}` : `Nahraté vozidlá: ${done}`);
+    if (!failed) { closeSheet(); toast(`Nahraté vozidlá: ${done}`); return; }
+    s.running = "";
+    s.error = `Nahraté: ${done}, nepodarilo sa: ${failed}. ` + (firstErr && firstErr.code === "permission-denied"
+      ? "Databáza odmietla zápis (chýba oprávnenie). Pošlite túto hlášku správcovi."
+      : "Skontrolujte pripojenie a skúste znova.") + (firstErr && firstErr.message ? ` Technická chyba: ${firstErr.message}` : "");
+    renderSheet();
   }
   async function saveTemplate() {
     try {
@@ -966,9 +970,9 @@ table.preview tr.skip td { color: var(--muted); }
     clearTimeout(toast.t); toast.t = setTimeout(() => { $("toastRoot").innerHTML = ""; }, 2200);
   }
   function writeFailed(e) {
-    if (e && (e.code === "invalid_argument" || e.code === "permission-denied")) { state.canWrite = false; render(); toast("Váš prístup neumožňuje zmeny."); }
+    if (e && (e.code === "invalid_argument" || e.code === "permission-denied")) { state.canWrite = false; render(); toast("Databáza odmietla zápis. " + (e.message ? "Technická chyba: " + e.message : "Váš prístup neumožňuje zmeny.")); }
     else if (e && e.code === "quota_exceeded") toast("Rozvrh je plný. Vymažte staré odovzdania.");
-    else toast("Uloženie zlyhalo. Skontrolujte pripojenie a skúste znova.");
+    else toast("Uloženie zlyhalo. " + (e && e.message ? "Technická chyba: " + e.message : "Skontrolujte pripojenie a skúste znova."));
   }
 
   // ---------- Events ----------
@@ -1226,7 +1230,7 @@ table.preview tr.skip td { color: var(--muted); }
   function makeDb(sb) {
     const cache = {}, listeners = {};
     const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-    const norm = e => { const err = new Error(e && e.message || "error"); err.code = e && (e.code === "42501" || /row-level security|permission/i.test(e.message || "")) ? "permission-denied" : "unavailable"; return err; };
+    const norm = e => { const err = new Error([e && e.message, e && e.code && "(" + e.code + ")", e && e.hint].filter(Boolean).join(" ") || "error"); err.code = e && (e.code === "42501" || /row-level security|permission/i.test(e.message || "")) ? "permission-denied" : "unavailable"; return err; };
     const setPath = (o, path, v) => { const ks = path.split("."); let x = o; ks.slice(0, -1).forEach(k => { x = x[k] = (x[k] && typeof x[k] === "object") ? x[k] : {}; }); x[ks[ks.length - 1]] = v; };
     const emit = t => {
       const docs = [...(cache[t] || new Map()).entries()].map(([id, d]) => ({ id, exists: true, data: () => d }));
