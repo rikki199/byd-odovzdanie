@@ -1020,8 +1020,8 @@ table.preview tr.skip td { color: var(--muted); }
           ${state.stock.filter(v => v.id === d.stockId || (v.status !== "delivered" && (!v.handoverId || v.handoverId === d.id || !state.bookings.some(b => b.id === v.handoverId && b.status !== "cancelled"))))
             .filter(v => v.id === d.stockId || !d.exec || sellerKey(v.seller) === sellerKey(d.exec))
             .sort((a, b) => (a.customer || "").localeCompare(b.customer || "", "sk"))
-            .map(v => `<option value="${esc(v.id)}" ${v.id === d.stockId ? "selected" : ""}>${[v.customer || "bez zákazníka", v.vin ? "VIN …" + v.vin.slice(-6) : "bez VIN", v.model.replace(/^BYD /, "") + (v.trim ? " " + v.trim : "")].map(esc).join(" · ")}${v.status === "delivered" ? " (odovzdané)" : ""}</option>`).join("")}
-        </select>${!state.stock.length ? `<span class="hint">Zoznam vozidiel je prázdny. Najprv pridajte vozidlo v záložke Zoznam vozidiel.</span>`
+            .map(v => `<option value="${esc(v.id)}" ${v.id === d.stockId ? "selected" : ""}>${[v.customer || "bez zákazníka", v.vin ? "VIN …" + v.vin.slice(-6) : "bez VIN", v.model.replace(/^BYD /, "") + (v.trim ? " " + v.trim : "")].map(esc).join(" · ")}${v.status === "delivered" ? " (odovzdané)" : ""}</option>`).join("")}${d.exec ? `<option value="__all">↺ Zobraziť všetky vozidlá</option>` : ""}
+        </select>${d.exec ? `<span class="hint">Zobrazujú sa len vozidlá predajcu ${esc(sellerKey(d.exec))}. <button type="button" class="linkbtn" data-allsellers>Zobraziť všetky vozidlá</button></span>` : ""}${!state.stock.length ? `<span class="hint">Zoznam vozidiel je prázdny. Najprv pridajte vozidlo v záložke Zoznam vozidiel.</span>`
           : d.exec && !state.stock.some(v => v.status !== "delivered" && sellerKey(v.seller) === sellerKey(d.exec)) ? `<span class="hint">Predajca ${esc(d.exec)} nemá v zozname žiadne vozidlo čakajúce na odovzdanie.</span>` : ""}</div>
         ${stockById(d.stockId) ? (sv => `<dl class="facts vehiclecard full">
           <dt>Model</dt><dd>${esc(sv.model)}${powertrain(sv.model) ? ` <span class="ptag">${powertrain(sv.model)}</span>` : ""}</dd>
@@ -1035,7 +1035,7 @@ table.preview tr.skip td { color: var(--muted); }
         </dl>`)(stockById(d.stockId)) : ""}
         <div class="field full"><label for="f-customer">Meno zákazníka</label><input id="f-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
         <div class="field full"><label for="f-exec">Predajca</label><select id="f-exec" required>
-          <option value="">— vyberte predajcu —</option>
+          <option value="">Všetci predajcovia</option>
           ${(() => { const list = [...new Set([...state.stock.map(v => sellerKey(v.seller)), ...state.bookings.map(b => sellerKey(b.exec))].filter(Boolean))];
             if (d.exec && !list.includes(sellerKey(d.exec))) list.push(sellerKey(d.exec));
             return list.sort((a, b) => a.localeCompare(b, "sk")).map(x => `<option value="${esc(x)}" ${sellerKey(d.exec) === x ? "selected" : ""}>${esc(x)}</option>`).join(""); })()}
@@ -1199,6 +1199,11 @@ table.preview tr.skip td { color: var(--muted); }
   $("sheetRoot").addEventListener("click", async e => {
     const s = state.sheet; if (!s) return;
     if (s.mode === "import" && s.running) return;
+    if (s.mode === "edit" && e.target.closest("[data-allsellers]")) {
+      readForm(); s.draft.exec = "";
+      try { localStorage.setItem("bookSeller", ""); } catch (_) {}
+      renderSheet(); return;
+    }
     if (e.target.matches("[data-overlay]") || e.target.closest("[data-close]")) { closeSheet(); return; }
     if (s.mode === "import") {
       if (e.target.closest("[data-template]")) saveTemplate();
@@ -1265,6 +1270,11 @@ table.preview tr.skip td { color: var(--muted); }
         const cur = stockById(s.draft.stockId);
         if (cur && sellerKey(cur.seller) !== sellerKey(s.draft.exec)) { if (s.draft.customer === (cur.customer || "")) s.draft.customer = ""; s.draft.stockId = ""; s.prevStockId = ""; }
         try { localStorage.setItem("bookSeller", sellerKey(s.draft.exec)); } catch (_) {}
+        renderSheet(); return;
+      }
+      if (e.target.id === "f-stock" && s.draft.stockId === "__all") {
+        s.draft.stockId = s.prevStockId || ""; s.draft.exec = "";
+        try { localStorage.setItem("bookSeller", ""); } catch (_) {}
         renderSheet(); return;
       }
       if (e.target.id === "f-stock") {
