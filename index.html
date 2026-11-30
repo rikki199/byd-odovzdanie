@@ -427,7 +427,7 @@ table.preview tr.skip td { color: var(--muted); }
       const t = pr[k] || {};
       const late = t.date && ho && (t.date + " " + (prepEnd(t, mins) || "00:00")) > (ho.date + " " + ho.start);
       const cls = t.skip ? "prep-skip" : t.done ? "prep-done" : late ? "prep-late" : t.date ? "prep-plan" : "prep-none";
-      const txt = t.skip ? "klient nechce" : t.done ? "hotové" : t.date ? prepWhen(t, mins) + (late ? " · po odovzdaní!" : "") : "nenaplánované";
+      const txt = t.skip ? "NIE" : t.done ? "hotové" : t.date ? prepWhen(t, mins) + (late ? " · po odovzdaní!" : "") : "nenaplánované";
       return compact ? `<div class="prep ${cls}"><b>${label}</b> ${esc(txt)}</div>` : `<dt>${label}</dt><dd class="prep ${cls}">${esc(txt)}</dd>`;
     }).join("");
   }
@@ -724,7 +724,7 @@ table.preview tr.skip td { color: var(--muted); }
             <input type="date" id="p-${k}-date" value="${esc(t.date || "")}" aria-label="${label} – dátum" ${t.skip ? "disabled" : ""}>
             <input type="time" id="p-${k}-time" step="900" value="${esc(t.time || "")}" aria-label="${label} – čas" ${t.skip ? "disabled" : ""}>
             <div class="donebox"><label class="done"><input type="checkbox" id="p-${k}-done" ${t.done ? "checked" : ""} ${t.skip ? "disabled" : ""}> hotové</label>${k === "tires" ? `
-              <label class="done"><input type="checkbox" id="p-tires-skip" ${t.skip ? "checked" : ""}> nechce</label>` : ""}</div>`; }).join("")}
+              <label class="done"><input type="checkbox" id="p-tires-skip" ${t.skip ? "checked" : ""}> NIE</label>` : ""}</div>`; }).join("")}
           </div>
           ${handoverOf(d) ? `<span class="hint">Odovzdanie je naplánované na ${esc(fmtWhen({ date: handoverOf(d).date, time: handoverOf(d).start }))}. Príprava musí skončiť skôr. PDI trvá 1,5 h, prezutie a umytie po 1 h.</span>` : `<span class="hint">Zadajte dátum a čas začiatku. PDI trvá 1,5 h, prezutie a umytie po 1 h. Keď je krok hotový, zaškrtnite „hotové“.</span>`}
         </div>
@@ -1034,7 +1034,7 @@ table.preview tr.skip td { color: var(--muted); }
       ${s.confirmDelete ? `<div class="confirm"><span>Natrvalo vymazať toto odovzdanie?</span><button class="btn danger" data-delete>Vymazať</button><button class="btn" data-keep>Ponechať</button></div>` : ""}
       <div class="checks"><h3 class="section-title">Kontrolný zoznam odovzdania</h3>
         ${CHECKLIST.map(g => `<div class="checkgroup"><div class="hint" style="font-weight:600;margin-bottom:2px">${g.group}</div><ul>
-          ${g.items.map(([k, lbl]) => `<li><label><input type="checkbox" id="ck-${k}" data-check="${k}" ${c[k] ? "checked" : ""} ${dis}><span>${lbl}${CHECK_PREP[k] ? (k === "tires" && sv && (prepOf(sv).tires || {}).skip ? ` <span class="hint">· klient nechce prezutie</span>` : ` <span class="hint">· prepojené s prípravou vozidla</span>`) : ""}</span></label></li>`).join("")}
+          ${g.items.map(([k, lbl]) => `<li><label><input type="checkbox" id="ck-${k}" data-check="${k}" ${c[k] ? "checked" : ""} ${dis}><span>${lbl}${CHECK_PREP[k] ? (k === "tires" && sv && (prepOf(sv).tires || {}).skip ? ` <span class="hint">· prezutie NIE</span>` : ` <span class="hint">· prepojené s prípravou vozidla</span>`) : ""}</span></label></li>`).join("")}
         </ul></div>`).join("")}
       </div>`;
     }
