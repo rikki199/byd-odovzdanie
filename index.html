@@ -380,10 +380,7 @@ table.preview tr.skip td { color: var(--muted); }
     const s = toMin(b.start), e = s + b.duration;
     if (s < h[0]) errs.push("Otvárame o " + fmtMin(h[0]) + ".");
     if (e > h[1]) errs.push("Odovzdanie na " + b.duration + " minút so začiatkom o " + b.start + " presahuje zatváracie hodiny (" + fmtMin(h[1]) + "). Najneskorší začiatok je o " + fmtMin(h[1] - b.duration) + ".");
-    if (!b.id) {
-      const nw = new Date(), today = iso(nw), nowMin = nw.getHours() * 60 + nw.getMinutes();
-      if (b.date < today || (b.date === today && s < nowMin)) errs.push("Tento termín je už v minulosti.");
-    }
+    // past dates are allowed: colleagues record handovers after the fact
     const clash = all.find(o => o.id !== b.id && o.status !== "cancelled" && o.date === b.date && Number(o.bay) === Number(b.bay) && overlaps(o, b));
     if (clash) errs.push((BAYS > 1 ? "Miesto " + b.bay + " je už obsadené: " : "Tento čas je už obsadený: ") + clash.customer + " od " + clash.start + " do " + fmtMin(toMin(clash.start) + clash.duration) + ".");
     return errs;
