@@ -145,6 +145,7 @@ table.stock .model { font-weight: 600; }
 .prep-done { color: var(--st-ready); }
 .prep-plan { color: var(--ink); }
 .prep-none { color: var(--muted); }
+.prep-last, .prep-last b { font-weight: 800; } /* last open step: hand over only after it */
 .prep-skip { color: var(--muted); font-style: italic; }
 .prep-late { color: var(--st-cancel); font-weight: 600; }
 .prepgrid { display: grid; grid-template-columns: 56px minmax(0, 1fr) 112px max-content; gap: 8px 8px; align-items: center; }
@@ -436,10 +437,13 @@ table.preview tr.skip td { color: var(--muted); }
   const handoverOf = v => v && v.handoverId ? state.bookings.find(b => b.id === v.handoverId && b.status !== "cancelled") : null;
   function prepLines(v, compact) {
     const pr = prepOf(v), ho = handoverOf(v);
+    // the open step that ends last: the handover can be planned only after it
+    const end = ([k, , mins]) => { const t = pr[k] || {}; return t.date && !t.done && !t.skip ? t.date + " " + (prepEnd(t, mins) || "00:00") : ""; };
+    const lastKey = PREP.filter(x => end(x)).sort((a, b) => end(b).localeCompare(end(a)))[0]?.[0];
     return PREP.map(([k, label, mins]) => {
       const t = pr[k] || {};
       const late = t.date && ho && (t.date + " " + (prepEnd(t, mins) || "00:00")) > (ho.date + " " + ho.start);
-      const cls = t.skip ? "prep-skip" : t.done ? "prep-done" : late ? "prep-late" : t.date ? "prep-plan" : "prep-none";
+      const cls = (t.skip ? "prep-skip" : t.done ? "prep-done" : late ? "prep-late" : t.date ? "prep-plan" : "prep-none") + (k === lastKey ? " prep-last" : "");
       const txt = t.skip ? "NIE" : t.done ? "hotové" : t.date ? prepWhen(t, mins) + (late ? " · po odovzdaní!" : "") : "nenaplánované";
       return compact ? `<div class="prep ${cls}"><b>${label}</b> ${esc(txt)}</div>` : `<dt>${label}</dt><dd class="prep ${cls}">${esc(txt)}</dd>`;
     }).join("");
