@@ -126,7 +126,7 @@ button.prephead:hover { color: var(--ink); }
 .closedzone { position: absolute; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--closed) 0 6px, transparent 6px 12px); border-top: 2px solid var(--line); cursor: not-allowed; display: grid; place-items: center; color: var(--muted); font-size: 12px; font-weight: 600; }
 .tooearly { top: 0; bottom: auto; border-top: 0; border-bottom: 2px solid var(--line); }
 .closedzone span { background: var(--surface); padding: 2px 8px; border-radius: 6px; }
-.baylabels { z-index: 3; position: absolute; top: 2px; left: 0; right: 0; display: flex; pointer-events: none; }
+.baylabels { display: flex; margin: 6px -10px -4px; }
 .baylabels span { flex: 1; text-align: center; font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
 .nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 3; pointer-events: none; }
 .nowline::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -566,7 +566,7 @@ table.preview tr.skip td { color: var(--muted); }
     for (let i = 0; i < 6; i++) {
       const d = addDays(mon, i), ds = iso(d), h = hoursFor(ds);
       html += `<div class="dayhead ${ds === today ? "today" : ""}"><div class="dn">${DAY_NAMES[d.getDay()]}</div>
-        <div class="dd">${shortDate(d)}</div><div class="hrs">${fmtMin(h[0])}–${fmtMin(h[1])}</div></div>`;
+        <div class="dd">${shortDate(d)}</div><div class="hrs">${fmtMin(h[0])}–${fmtMin(h[1])}</div>${BAYS > 1 ? `<div class="baylabels">${Array.from({ length: BAYS }, (_, k) => `<span>Miesto ${k + 1}</span>`).join("")}</div>` : ""}</div>`;
     }
     html += `<button type="button" class="prephead" data-preptoggle aria-expanded="${state.prepOpen}" title="${state.prepOpen ? "Skryť" : "Zobraziť"} prípravu vozidiel"><span class="car">${state.prepOpen ? "▾" : "▸"}</span>Príprava</button>`;
     for (let i = 0; i < 6; i++) {
@@ -584,7 +584,6 @@ table.preview tr.skip td { color: var(--muted); }
     for (let i = 0; i < 6; i++) {
       const d = addDays(mon, i), ds = iso(d), h = hoursFor(ds);
       html += `<div class="col ${ds < today ? "past" : ""}" data-date="${ds}" style="height:${height}">`;
-      if (BAYS > 1) html += `<div class="baylabels">${Array.from({ length: BAYS }, (_, k) => `<span>Miesto ${k + 1}</span>`).join("")}</div>`;
       const early = pickV && prepLast(pickV);
       if (early && ds <= early[1].slice(0, 10)) {
         const upto = ds < early[1].slice(0, 10) ? DAY_END : Math.min(DAY_END, toMin(early[1].slice(11)));
