@@ -141,7 +141,7 @@ table.stock .num { text-align: right; font-variant-numeric: tabular-nums; white-
 table.stock .vin { font-family: var(--font-mono); font-size: 12px; letter-spacing: .02em; white-space: nowrap; }
 table.stock .model { font-weight: 600; }
 .ptag { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 1px 6px; border-radius: 4px; background: var(--sunken); color: var(--muted); vertical-align: 1px; }
-.vehiclecard { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; }
+.facts.vehiclecard { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 0; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 10px; font-size: 13px; } /* two label/value pairs per row: keeps the form short */
 .prep { font-size: 12.5px; white-space: nowrap; }
 .prep b { font-weight: 600; display: inline-block; min-width: 62px; }
 .prep-done { color: var(--st-ready); }
@@ -237,7 +237,7 @@ table.preview tr.skip td { color: var(--muted); }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
 .field input, .field select, .field textarea { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); width: 100%; }
-.field textarea { min-height: 70px; resize: vertical; }
+.field textarea { min-height: 48px; resize: vertical; }
 .hint { font-size: 12px; color: var(--muted); }
 .err { color: var(--st-cancel); font-size: 13px; font-weight: 500; }
 @media (max-width: 440px) { .form { grid-template-columns: 1fr; } }
@@ -1050,19 +1050,17 @@ table.preview tr.skip td { color: var(--muted); }
         </select>${d.exec ? `<span class="hint">Zobrazujú sa len vozidlá predajcu ${esc(sellerKey(d.exec))}. <button type="button" class="linkbtn" data-allsellers>Zobraziť všetky vozidlá</button></span>` : ""}${!state.stock.length ? `<span class="hint">Zoznam vozidiel je prázdny. Najprv pridajte vozidlo v záložke Zoznam vozidiel.</span>`
           : d.exec && !state.stock.some(v => v.status !== "delivered" && sellerKey(v.seller) === sellerKey(d.exec)) ? `<span class="hint">Predajca ${esc(d.exec)} nemá v zozname žiadne vozidlo čakajúce na odovzdanie.</span>` : ""}</div>
         ${stockById(d.stockId) ? (sv => `<dl class="facts vehiclecard full">
-          <dt>Model</dt><dd>${esc(sv.model)}${powertrain(sv.model) ? ` <span class="ptag">${powertrain(sv.model)}</span>` : ""}</dd>
-          ${sv.trim ? `<dt>Výbava</dt><dd>${esc(sv.trim)}</dd>` : ""}
+          <dt>Model</dt><dd>${esc(sv.model)}${sv.trim ? " " + esc(sv.trim) : ""}${powertrain(sv.model) ? ` <span class="ptag">${powertrain(sv.model)}</span>` : ""}</dd>
+          <dt>Predajca</dt><dd>${esc(sv.seller) || "—"}</dd>
           <dt>Exteriér</dt><dd>${esc(sv.color) || "—"}</dd>
           <dt>Interiér</dt><dd>${esc(sv.interior) || "—"}</dd>
           <dt>VIN</dt><dd><span class="vinwrap" style="font-family:var(--font-mono)">${esc(sv.vin) || "—"}${copyBtn(sv.vin)}</span></dd>
           <dt>Fakturácia</dt><dd>${sv.invoiced ? esc(shortDate(parseIso(sv.invoiced)) + " " + parseIso(sv.invoiced).getFullYear()) : `<span class="nofa">nefakturované</span>`}</dd>
           ${prepLines(sv, false)}
-          <dt class="prep-last">Odovzdať najskôr</dt><dd class="prep-last">${prepLast(sv) ? esc(fmtWhen({ date: prepLast(sv)[1].slice(0, 10), time: prepLast(sv)[1].slice(11) })) : "príprava je hotová alebo nenaplánovaná"}</dd>
-          <dt>Stav</dt><dd>${STOCK_STATUS[sv.status].label}${sv.customer ? " · " + esc(sv.customer) : ""}</dd>
-          ${sv.seller ? `<dt>Predajca</dt><dd>${esc(sv.seller)}</dd>` : ""}
+          <dt class="prep-last">Najskôr</dt><dd class="prep-last">${prepLast(sv) ? esc(fmtWhen({ date: prepLast(sv)[1].slice(0, 10), time: prepLast(sv)[1].slice(11) })) : "bez obmedzenia"}</dd>
         </dl>`)(stockById(d.stockId)) : ""}
-        <div class="field full"><label for="f-customer">Meno zákazníka</label><input id="f-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
-        <div class="field full"><label for="f-exec">Predajca</label><select id="f-exec" required>
+        <div class="field"><label for="f-customer">Meno zákazníka</label><input id="f-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
+        <div class="field"><label for="f-exec">Predajca</label><select id="f-exec" required>
           <option value="">Všetci predajcovia</option>
           ${(() => { const list = [...new Set([...state.stock.map(v => sellerKey(v.seller)), ...state.bookings.map(b => sellerKey(b.exec))].filter(Boolean))];
             if (d.exec && !list.includes(sellerKey(d.exec))) list.push(sellerKey(d.exec));
