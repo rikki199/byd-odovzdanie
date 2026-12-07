@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.45 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 </head>
@@ -286,6 +287,7 @@ table.preview tr.skip td { color: var(--muted); }
       <button id="vDay" aria-pressed="false">Deň</button>
       <button id="vStock" aria-pressed="false">Zoznam vozidiel</button>
     </div>
+    <button class="btn icon" id="themeBtn" type="button" aria-label="Nočný režim">☾</button>
     <button class="btn primary" id="newBtn">+ Nové odovzdanie</button>
     <div class="group" id="userBox" hidden><span class="hint" id="userEmail"></span><button class="btn" id="pwBtn">Zmeniť heslo</button><button class="btn" id="logoutBtn">Odhlásiť</button></div>
   </div>
@@ -602,6 +604,7 @@ table.preview tr.skip td { color: var(--muted); }
     }
     html += `</div></div>`;
     $("view").innerHTML = html;
+    fitBoard();
     if (!state.bookings.length && state.loaded && !state.picking) {
       $("view").insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:0 0 10px">Zatiaľ nie sú naplánované žiadne odovzdania. Kliknite na voľný čas v rozvrhu alebo použite <b>Nové odovzdanie</b>.</p>`);
     }
@@ -1174,6 +1177,22 @@ table.preview tr.skip td { color: var(--muted); }
     render();
   }
   $("newBtn").onclick = () => { if (state.view === "stock") openStock(null); else startPicking(); };
+
+  // Night mode: follows the system until the button is used, then the choice is remembered (the early apply is in the page head).
+  const darkNow = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const paintTheme = () => { $("themeBtn").textContent = darkNow() ? "☀" : "☾"; $("themeBtn").title = darkNow() ? "Denný režim" : "Nočný režim"; $("themeBtn").setAttribute("aria-label", $("themeBtn").title); };
+  try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (_) {}
+  paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paintTheme);
+  $("themeBtn").onclick = () => { const t = darkNow() ? "light" : "dark"; document.documentElement.dataset.theme = t; try { localStorage.setItem("theme", t); } catch (_) {} paintTheme(); };
+
+  // Week board: hour height follows the window so the whole 9:00–18:00 day fits without scrolling (0.7–1.1 px per minute).
+  function fitBoard() {
+    const col = document.querySelector(".board .col"); if (!col) return;
+    const top = col.getBoundingClientRect().top + window.scrollY;
+    const ppm = Math.max(0.7, Math.min(1.1, (window.innerHeight - top - 72) / (DAY_END - DAY_START)));
+    document.querySelector(".board").style.setProperty("--ppm", ppm.toFixed(3) + "px");
+  }
+  window.addEventListener("resize", fitBoard);
   function planStock(id) { closeSheet(); state.pickStockId = id; startPicking(); }
 
   // Turns a pointer position inside a day column into {date, start, bay} (start snapped to 15 min, centred on the pointer).
