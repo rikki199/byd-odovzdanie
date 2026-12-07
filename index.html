@@ -1056,6 +1056,8 @@ table.preview tr.skip td { color: var(--muted); }
           <dt>Interiér</dt><dd>${esc(sv.interior) || "—"}</dd>
           <dt>VIN</dt><dd><span class="vinwrap" style="font-family:var(--font-mono)">${esc(sv.vin) || "—"}${copyBtn(sv.vin)}</span></dd>
           <dt>Fakturácia</dt><dd>${sv.invoiced ? esc(shortDate(parseIso(sv.invoiced)) + " " + parseIso(sv.invoiced).getFullYear()) : `<span class="nofa">nefakturované</span>`}</dd>
+          ${prepLines(sv, false)}
+          <dt class="prep-last">Odovzdať najskôr</dt><dd class="prep-last">${prepLast(sv) ? esc(fmtWhen({ date: prepLast(sv)[1].slice(0, 10), time: prepLast(sv)[1].slice(11) })) : "príprava je hotová alebo nenaplánovaná"}</dd>
           <dt>Stav</dt><dd>${STOCK_STATUS[sv.status].label}${sv.customer ? " · " + esc(sv.customer) : ""}</dd>
           ${sv.seller ? `<dt>Predajca</dt><dd>${esc(sv.seller)}</dd>` : ""}
         </dl>`)(stockById(d.stockId)) : ""}
