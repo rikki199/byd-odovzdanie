@@ -107,6 +107,12 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 .col { position: relative; border-left: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(60 * var(--ppm))); cursor: copy; }
 .col.past { background-color: color-mix(in srgb, var(--sunken) 55%, transparent); }
 .prephead { border-bottom: 1px solid var(--line); padding: 8px 2px; font-size: 9px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); display: flex; align-items: flex-start; justify-content: center; }
+button.prephead { background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 12px; font-family: inherit; }
+button.prephead:hover { color: var(--ink); }
+.prephead .car { font-size: 12px; line-height: 1; }
+.prepcell-closed { min-height: 0; padding: 4px 6px; }
+.prepsum { border: 0; background: none; padding: 2px 0; color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; }
+.prepsum:hover { color: var(--ink); text-decoration: underline; }
 .prepcell { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--sunken); padding: 6px; display: flex; flex-direction: column; gap: 4px; min-height: 34px; }
 .prepchip { display: grid; grid-template-columns: auto 1fr; gap: 0 6px; text-align: left; border: 1px solid var(--line); border-left: 3px solid var(--st-progress); border-radius: 6px; background: var(--surface); padding: 3px 6px; font-size: 11.5px; line-height: 1.3; }
 .prepchip:hover { border-color: var(--muted); border-left-color: var(--st-progress); }
@@ -408,6 +414,7 @@ table.preview tr.skip td { color: var(--muted); }
     loaded: false, stale: false, dbOk: true, canWrite: true,
     sheet: null,
     picking: false,
+    prepOpen: (() => { try { return localStorage.getItem("prepOpen") === "1"; } catch (_) { return false; } })(),
     stock: [], stockFilter: "active", stockQuery: "", stockSeller: (() => { try { return localStorage.getItem("stockSeller") || ""; } catch (_) { return ""; } })(), pickStockId: "",
   };
   let stockCol = null;
@@ -547,11 +554,13 @@ table.preview tr.skip td { color: var(--muted); }
       html += `<div class="dayhead ${ds === today ? "today" : ""}"><div class="dn">${DAY_NAMES[d.getDay()]}</div>
         <div class="dd">${shortDate(d)}</div><div class="hrs">${fmtMin(h[0])}–${fmtMin(h[1])}</div></div>`;
     }
-    html += `<div class="prephead">Príprava</div>`;
+    html += `<button type="button" class="prephead" data-preptoggle aria-expanded="${state.prepOpen}" title="${state.prepOpen ? "Skryť" : "Zobraziť"} prípravu vozidiel"><span class="car">${state.prepOpen ? "▾" : "▸"}</span>Príprava</button>`;
     for (let i = 0; i < 6; i++) {
       const ds = iso(addDays(mon, i)), tasks = [];
       state.stock.forEach(v => { if (v.status !== "delivered") PREP.forEach(([k, label, mins]) => { const t = prepOf(v)[k]; if (t && t.date === ds) tasks.push({ v, label, t, mins }); }); });
       tasks.sort((a, b) => (a.t.time || "99").localeCompare(b.t.time || "99"));
+      const n = tasks.length, openN = tasks.filter(x => !x.t.done).length;
+      if (!state.prepOpen) { html += `<div class="prepcell prepcell-closed">${n ? `<button type="button" class="prepsum" data-preptoggle title="Zobraziť prípravu vozidiel">${n} ${n === 1 ? "krok" : n < 5 ? "kroky" : "krokov"}${openN < n ? ` · ${n - openN} ✓` : ""}</button>` : `<span class="hint">—</span>`}</div>`; continue; }
       html += `<div class="prepcell">${tasks.length ? tasks.map(({ v, label, t, mins }) => `<button class="prepchip ${t.done ? "done" : ""}" data-stock="${esc(v.id)}" title="${esc(vehicleName(v))} · ${esc(v.customer)}">
         <span class="pt">${t.time ? esc(t.time) + "–" + prepEnd(t, mins) : "bez času"}${t.done ? " ✓" : ""}</span><span class="pl">${label}</span><span class="pc">${v.seller ? `<b>${esc(sellerKey(v.seller))}</b> · ` : ""}${esc(v.customer)}</span><span class="pv">${esc(v.model.replace(/^BYD /, ""))}${v.vin ? " …" + esc(v.vin.slice(-4)) : ""}</span></button>`).join("") : `<span class="hint">—</span>`}</div>`;
     }
@@ -1166,6 +1175,11 @@ table.preview tr.skip td { color: var(--muted); }
   }
 
   $("view").addEventListener("click", e => {
+    if (e.target.closest("[data-preptoggle]")) {
+      state.prepOpen = !state.prepOpen;
+      try { localStorage.setItem("prepOpen", state.prepOpen ? "1" : "0"); } catch (_) {}
+      render(); return;
+    }
     const ps = e.target.closest("[data-planstock]");
     if (ps) { planStock(ps.dataset.planstock); return; }
     const oh = e.target.closest("[data-openho]");
