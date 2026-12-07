@@ -116,6 +116,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 .prepchip .pc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .prepchip .pv { grid-column: 1 / -1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .closedzone { position: absolute; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--closed) 0 6px, transparent 6px 12px); border-top: 2px solid var(--line); cursor: not-allowed; display: grid; place-items: center; color: var(--muted); font-size: 12px; font-weight: 600; }
+.tooearly { top: 0; bottom: auto; border-top: 0; border-bottom: 2px solid var(--line); }
 .closedzone span { background: var(--surface); padding: 2px 8px; border-radius: 6px; }
 .baylabels { position: absolute; top: 2px; left: 0; right: 0; display: flex; pointer-events: none; }
 .baylabels span { flex: 1; text-align: center; font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
@@ -382,7 +383,10 @@ table.preview tr.skip td { color: var(--muted); }
     const s = toMin(b.start), e = s + b.duration;
     if (s < h[0]) errs.push("Otvárame o " + fmtMin(h[0]) + ".");
     if (e > h[1]) errs.push("Odovzdanie na " + b.duration + " minút so začiatkom o " + b.start + " presahuje zatváracie hodiny (" + fmtMin(h[1]) + "). Najneskorší začiatok je o " + fmtMin(h[1] - b.duration) + ".");
-    // past dates are allowed: colleagues record handovers after the fact
+    // past dates are allowed (colleagues record handovers after the fact); a future handover must come after the last preparation step
+    const nw = new Date(), last = b.stockId && prepLast(stockById(b.stockId) || {});
+    if (last && b.date + " " + b.start >= iso(nw) + " " + fmtMin(nw.getHours() * 60 + nw.getMinutes()) && b.date + " " + b.start < last[1])
+      errs.push("Príprava vozidla končí až " + fmtWhen({ date: last[1].slice(0, 10), time: last[1].slice(11) }) + ". Odovzdanie naplánujte neskôr.");
     const clash = all.find(o => o.id !== b.id && o.status !== "cancelled" && o.date === b.date && Number(o.bay) === Number(b.bay) && overlaps(o, b));
     if (clash) errs.push((BAYS > 1 ? "Miesto " + b.bay + " je už obsadené: " : "Tento čas je už obsadený: ") + clash.customer + " od " + clash.start + " do " + fmtMin(toMin(clash.start) + clash.duration) + ".");
     return errs;
@@ -436,11 +440,12 @@ table.preview tr.skip td { color: var(--muted); }
   const prepOf = v => (v && v.prep && typeof v.prep === "object") ? v.prep : {};
   const fmtWhen = t => t && t.date ? `${SHORT_DAYS[parseIso(t.date).getDay()]} ${shortDate(parseIso(t.date))}${t.time ? " " + t.time : ""}` : "";
   const handoverOf = v => v && v.handoverId ? state.bookings.find(b => b.id === v.handoverId && b.status !== "cancelled") : null;
+  // the open preparation step that ends last: the handover can be planned only after it
+  const prepLast = v => PREP.map(([k, , mins]) => { const t = prepOf(v)[k] || {}; return t.date && !t.done && !t.skip ? [k, t.date + " " + (prepEnd(t, mins) || "00:00")] : null; })
+    .filter(Boolean).sort((a, b) => b[1].localeCompare(a[1]))[0];
   function prepLines(v, compact) {
     const pr = prepOf(v), ho = handoverOf(v);
-    // the open step that ends last: the handover can be planned only after it
-    const end = ([k, , mins]) => { const t = pr[k] || {}; return t.date && !t.done && !t.skip ? t.date + " " + (prepEnd(t, mins) || "00:00") : ""; };
-    const lastKey = PREP.filter(x => end(x)).sort((a, b) => end(b).localeCompare(end(a)))[0]?.[0];
+    const lastKey = (prepLast(v) || [])[0];
     return PREP.map(([k, label, mins]) => {
       const t = pr[k] || {};
       const late = t.date && ho && (t.date + " " + (prepEnd(t, mins) || "00:00")) > (ho.date + " " + ho.start);
@@ -534,7 +539,7 @@ table.preview tr.skip td { color: var(--muted); }
     const height = `calc(${DAY_END - DAY_START} * var(--ppm))`;
     const pickV = state.pickStockId && stockById(state.pickStockId);
     let html = state.picking ? `<div class="pickbar"><strong>Vyberte termín odovzdania${pickV ? ": " + esc(vehicleName(pickV)) : ""}</strong>
-      <span class="hint">Kliknite na voľný čas v kalendári. Zelený náhľad znamená voľný termín (1 h 30 min), červený obsadený alebo mimo otváracích hodín.</span>
+      <span class="hint">${pickV && prepLast(pickV) ? `Odovzdanie najskôr ${esc(fmtWhen({ date: prepLast(pickV)[1].slice(0, 10), time: prepLast(pickV)[1].slice(11) }))}, po poslednom kroku prípravy. ` : ""}Kliknite na voľný čas v kalendári. Zelený náhľad znamená voľný termín (1 h 30 min), červený obsadený alebo mimo otváracích hodín.</span>
       <button class="btn" data-manual>Zadať ručne</button><button class="btn" data-cancelpick>Zrušiť</button></div>` : "";
     html += `<div class="board-scroll ${state.picking ? "picking" : ""}"><div class="board"><div class="corner"></div>`;
     for (let i = 0; i < 6; i++) {
@@ -557,6 +562,11 @@ table.preview tr.skip td { color: var(--muted); }
       const d = addDays(mon, i), ds = iso(d), h = hoursFor(ds);
       html += `<div class="col ${ds < today ? "past" : ""}" data-date="${ds}" style="height:${height}">`;
       if (BAYS > 1) html += `<div class="baylabels">${Array.from({ length: BAYS }, (_, k) => `<span>Miesto ${k + 1}</span>`).join("")}</div>`;
+      const early = pickV && prepLast(pickV);
+      if (early && ds <= early[1].slice(0, 10)) {
+        const upto = ds < early[1].slice(0, 10) ? DAY_END : Math.min(DAY_END, toMin(early[1].slice(11)));
+        if (upto > DAY_START) html += `<div class="closedzone tooearly" style="height:calc(${upto - DAY_START} * var(--ppm))"><span>Príprava ešte beží</span></div>`;
+      }
       if (h[1] < DAY_END) html += `<div class="closedzone" style="height:calc(${DAY_END - h[1]} * var(--ppm))"><span>Zatvorené od ${fmtMin(h[1])}</span></div>`;
       if (ds === today && nowMin >= DAY_START && nowMin <= DAY_END) html += `<div class="nowline" style="top:calc(${nowMin - DAY_START} * var(--ppm))"></div>`;
       state.bookings.filter(b => b.date === ds).forEach(b => {
@@ -1180,7 +1190,7 @@ table.preview tr.skip td { color: var(--muted); }
           bay: Math.min(BAYS, Math.floor((e.clientX - r.left) / (r.width / BAYS)) + 1) };
       })();
       if (state.picking) {
-        const errs = checkBooking({ id: null, customer: "x", date, start: fmtMin(m), duration: DEFAULT_DURATION, bay }, state.bookings);
+        const errs = checkBooking({ id: null, customer: "x", date, start: fmtMin(m), duration: DEFAULT_DURATION, bay, stockId: state.pickStockId }, state.bookings);
         if (errs.length) { toast(errs[0]); return; }
         state.picking = false; render();
       }
@@ -1194,7 +1204,7 @@ table.preview tr.skip td { color: var(--muted); }
     let g = $("view").querySelector(".ghost");
     if (!colEl || e.target.closest(".closedzone")) { if (g) g.remove(); return; }
     const { date, m, bay } = slotAt(colEl, e);
-    const ok = !checkBooking({ id: null, customer: "x", date, start: fmtMin(m), duration: DEFAULT_DURATION, bay }, state.bookings).length;
+    const ok = !checkBooking({ id: null, customer: "x", date, start: fmtMin(m), duration: DEFAULT_DURATION, bay, stockId: state.pickStockId }, state.bookings).length;
     if (!g) { g = document.createElement("div"); g.className = "ghost"; }
     if (g.parentNode !== colEl) colEl.appendChild(g);
     g.classList.toggle("bad", !ok);
