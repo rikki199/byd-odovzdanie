@@ -113,7 +113,8 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 .prepchip.done { border-left-color: var(--st-ready); opacity: .75; }
 .prepchip .pt { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); grid-column: 1 / -1; }
 .prepchip .pl { font-weight: 600; }
-.prepchip .pv { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.prepchip .pc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.prepchip .pv { grid-column: 1 / -1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .closedzone { position: absolute; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--closed) 0 6px, transparent 6px 12px); border-top: 2px solid var(--line); cursor: not-allowed; display: grid; place-items: center; color: var(--muted); font-size: 12px; font-weight: 600; }
 .closedzone span { background: var(--surface); padding: 2px 8px; border-radius: 6px; }
 .baylabels { position: absolute; top: 2px; left: 0; right: 0; display: flex; pointer-events: none; }
@@ -547,7 +548,7 @@ table.preview tr.skip td { color: var(--muted); }
       state.stock.forEach(v => { if (v.status !== "delivered") PREP.forEach(([k, label, mins]) => { const t = prepOf(v)[k]; if (t && t.date === ds) tasks.push({ v, label, t, mins }); }); });
       tasks.sort((a, b) => (a.t.time || "99").localeCompare(b.t.time || "99"));
       html += `<div class="prepcell">${tasks.length ? tasks.map(({ v, label, t, mins }) => `<button class="prepchip ${t.done ? "done" : ""}" data-stock="${esc(v.id)}" title="${esc(vehicleName(v))} · ${esc(v.customer)}">
-        <span class="pt">${t.time ? esc(t.time) + "–" + prepEnd(t, mins) : "bez času"}${t.done ? " ✓" : ""}</span><span class="pl">${label}</span><span class="pv">${esc(v.model.replace(/^BYD /, ""))}${v.vin ? " …" + esc(v.vin.slice(-4)) : ""}</span></button>`).join("") : `<span class="hint">—</span>`}</div>`;
+        <span class="pt">${t.time ? esc(t.time) + "–" + prepEnd(t, mins) : "bez času"}${t.done ? " ✓" : ""}</span><span class="pl">${label}</span><span class="pc">${v.seller ? `<b>${esc(sellerKey(v.seller))}</b> · ` : ""}${esc(v.customer)}</span><span class="pv">${esc(v.model.replace(/^BYD /, ""))}${v.vin ? " …" + esc(v.vin.slice(-4)) : ""}</span></button>`).join("") : `<span class="hint">—</span>`}</div>`;
     }
     html += `<div class="times" style="height:${height}">`;
     for (let m = DAY_START; m <= DAY_END; m += 60) html += `<span style="top:calc(${m - DAY_START} * var(--ppm))">${fmtMin(m)}</span>`;
