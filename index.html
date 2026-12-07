@@ -126,8 +126,9 @@ button.prephead:hover { color: var(--ink); }
 .closedzone { position: absolute; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--closed) 0 6px, transparent 6px 12px); border-top: 2px solid var(--line); cursor: not-allowed; display: grid; place-items: center; color: var(--muted); font-size: 12px; font-weight: 600; }
 .tooearly { top: 0; bottom: auto; border-top: 0; border-bottom: 2px solid var(--line); }
 .closedzone span { background: var(--surface); padding: 2px 8px; border-radius: 6px; }
-.baylabels { display: flex; margin: 6px -10px -4px; }
-.baylabels span { flex: 1; text-align: center; font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.bayrow { display: flex; padding: 5px 0; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); }
+.bayrow-corner { border-left: 0; }
+.bayrow span { flex: 1; text-align: center; font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
 .nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 3; pointer-events: none; }
 .nowline::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 /* Stock list */
@@ -566,7 +567,7 @@ table.preview tr.skip td { color: var(--muted); }
     for (let i = 0; i < 6; i++) {
       const d = addDays(mon, i), ds = iso(d), h = hoursFor(ds);
       html += `<div class="dayhead ${ds === today ? "today" : ""}"><div class="dn">${DAY_NAMES[d.getDay()]}</div>
-        <div class="dd">${shortDate(d)}</div><div class="hrs">${fmtMin(h[0])}–${fmtMin(h[1])}</div>${BAYS > 1 ? `<div class="baylabels">${Array.from({ length: BAYS }, (_, k) => `<span>Miesto ${k + 1}</span>`).join("")}</div>` : ""}</div>`;
+        <div class="dd">${shortDate(d)}</div><div class="hrs">${fmtMin(h[0])}–${fmtMin(h[1])}</div></div>`;
     }
     html += `<button type="button" class="prephead" data-preptoggle aria-expanded="${state.prepOpen}" title="${state.prepOpen ? "Skryť" : "Zobraziť"} prípravu vozidiel"><span class="car">${state.prepOpen ? "▾" : "▸"}</span>Príprava</button>`;
     for (let i = 0; i < 6; i++) {
@@ -577,6 +578,10 @@ table.preview tr.skip td { color: var(--muted); }
       if (!state.prepOpen) { html += `<div class="prepcell prepcell-closed">${n ? `<button type="button" class="prepsum" data-preptoggle title="Zobraziť prípravu vozidiel">${n} ${n === 1 ? "krok" : n < 5 ? "kroky" : "krokov"}${openN < n ? ` · ${n - openN} ✓` : ""}</button>` : `<span class="hint">—</span>`}</div>`; continue; }
       html += `<div class="prepcell">${tasks.length ? tasks.map(({ v, label, t, mins }) => `<button class="prepchip ${t.done ? "done" : ""}" data-stock="${esc(v.id)}" title="${esc(vehicleName(v))} · ${esc(v.customer)}">
         <span class="pt">${t.time ? esc(t.time) + "–" + prepEnd(t, mins) : "bez času"}${t.done ? " ✓" : ""}</span><span class="pl">${label}</span><span class="pc">${v.seller ? `<b>${esc(sellerKey(v.seller))}</b> · ` : ""}${esc(v.customer)}</span><span class="pv">${esc(v.model.replace(/^BYD /, ""))}${v.vin ? " …" + esc(v.vin.slice(-4)) : ""}</span></button>`).join("") : `<span class="hint">—</span>`}</div>`;
+    }
+    if (BAYS > 1) {
+      html += `<div class="bayrow bayrow-corner"></div>`;
+      for (let i = 0; i < 6; i++) html += `<div class="bayrow">${Array.from({ length: BAYS }, (_, k) => `<span>Miesto ${k + 1}</span>`).join("")}</div>`;
     }
     html += `<div class="times" style="height:${height}">`;
     for (let m = DAY_START; m <= DAY_END; m += 60) html += `<span style="top:calc(${m - DAY_START} * var(--ppm))">${fmtMin(m)}</span>`;
