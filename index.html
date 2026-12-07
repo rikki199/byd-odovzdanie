@@ -702,7 +702,7 @@ table.preview tr.skip td { color: var(--muted); }
     d.arrived = v("s-arrived"); d.invoiced = v("s-invoiced"); d.status = v("s-status");
     d.customer = v("s-customer"); d.seller = v("s-seller"); d.notes = v("s-notes");
     d.prep = {};
-    PREP.forEach(([k]) => { d.prep[k] = { date: v(`p-${k}-date`), time: v(`p-${k}-time`), done: $(`p-${k}-done`).checked }; });
+    PREP.forEach(([k]) => { const date = v(`p-${k}-date`); d.prep[k] = { date, time: date ? v(`p-${k}-time`) : "", done: $(`p-${k}-done`).checked }; }); // no date (term cancelled) = no time
     if ($("p-tires-skip") && $("p-tires-skip").checked) d.prep.tires = { date: "", time: "", done: false, skip: true };
   }
   function checkStock(d) {
@@ -713,7 +713,6 @@ table.preview tr.skip td { color: var(--muted); }
     const slots = [];
     PREP.forEach(([k, label, mins]) => {
       const t = (d.prep || {})[k] || {};
-      if (t.time && !t.date) errs.push(`${label}: doplňte dátum.`);
       if (!t.date || t.done) return;
       const h = prepHoursFor(t.date);
       if (!h) { errs.push(`${label}: v nedeľu je zatvorené.`); return; }
@@ -1274,6 +1273,8 @@ table.preview tr.skip td { color: var(--muted); }
   $("sheetRoot").addEventListener("change", async e => {
     const s = state.sheet; if (!s) return;
     if (s.mode === "stockEdit") {
+      const dm = /^p-(\w+)-date$/.exec(e.target.id || "");
+      if (dm && !e.target.value) ["h", "m", "time"].forEach(x => { $(`p-${dm[1]}-${x === "time" ? "time" : x}`).value = ""; });
       const hm = /^p-(\w+)-(h|m)$/.exec(e.target.id || "");
       if (hm) {
         const H = $(`p-${hm[1]}-h`), M = $(`p-${hm[1]}-m`);
