@@ -104,6 +104,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 .corner { border-bottom: 1px solid var(--line); }
 .times { position: relative; }
 .times span { position: absolute; right: 8px; transform: translateY(-50%); font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.times span:first-child { transform: translateY(3px); } /* the 09:00 label stays below the line */
 .col { position: relative; border-left: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(60 * var(--ppm))); cursor: copy; }
 .col.past { background-color: color-mix(in srgb, var(--sunken) 55%, transparent); }
 .prephead { border-bottom: 1px solid var(--line); padding: 8px 2px; font-size: 9px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); display: flex; align-items: flex-start; justify-content: center; }
@@ -450,6 +451,17 @@ table.preview tr.skip td { color: var(--muted); }
   // the open preparation step that ends last: the handover can be planned only after it
   const prepLast = v => PREP.map(([k, , mins]) => { const t = prepOf(v)[k] || {}; return t.date && !t.done && !t.skip ? [k, t.date + " " + (prepEnd(t, mins) || "00:00")] : null; })
     .filter(Boolean).sort((a, b) => b[1].localeCompare(a[1]))[0];
+  // first handover slot after the last open preparation step: next quarter hour, moved to the next open day if it does not fit
+  function earliestSlot(v, duration) {
+    const last = prepLast(v); if (!last) return null;
+    let date = last[1].slice(0, 10), m = Math.ceil(toMin(last[1].slice(11)) / 15) * 15;
+    for (let i = 0; i < 14; i++) {
+      const h = hoursFor(date);
+      if (h && m <= h[1] - duration) return { date, start: fmtMin(Math.max(m, h[0])) };
+      date = iso(addDays(parseIso(date), 1)); m = 0;
+    }
+    return null;
+  }
   function prepLines(v, compact) {
     const pr = prepOf(v), ho = handoverOf(v);
     const lastKey = (prepLast(v) || [])[0];
@@ -1330,6 +1342,8 @@ table.preview tr.skip td { color: var(--muted); }
         if (fromPrev("customer", "customer")) s.draft.customer = sv ? sv.customer || "" : "";
         if (sv && sv.seller && !s.draft.exec) s.draft.exec = sellerKey(sv.seller);
         s.prevStockId = s.draft.stockId;
+        const first = sv && earliestSlot(sv, s.draft.duration);
+        if (first) { s.draft.date = first.date; s.draft.start = first.start; } // date and time default to the earliest possible
         renderSheet();
       }
       if (e.target.id === "f-date" || e.target.id === "f-duration") renderSheet();
