@@ -711,6 +711,8 @@ table.preview tr.skip td { color: var(--muted); }
     if (!d.model.trim()) errs.push("Vyberte model vozidla.");
     if (!d.customer.trim()) errs.push("Zadajte zákazníka, ktorému je vozidlo predané.");
     const ho = handoverOf(d);
+    const nw = new Date(), now = iso(nw) + " " + fmtMin(nw.getHours() * 60 + nw.getMinutes());
+    const ahead = ho && (ho.date + " " + ho.start) > now; // a handover already in the past cannot be moved by the preparation
     const slots = [];
     PREP.forEach(([k, label, mins]) => {
       const t = (d.prep || {})[k] || {};
@@ -720,7 +722,7 @@ table.preview tr.skip td { color: var(--muted); }
       if (!t.time) { errs.push(`${label}: doplňte čas.`); return; }
       const st = toMin(t.time), en = st + mins;
       if (st < PREP_OPEN || st > PREP_CLOSE) errs.push(`${label}: začiatok musí byť medzi ${fmtMin(PREP_OPEN)} a ${fmtMin(PREP_CLOSE)}.`); // the workshop may run past 18:00
-      if (ho && (t.date + " " + fmtMin(en)) > (ho.date + " " + ho.start)) errs.push(`${label} končí až po začiatku odovzdania (${fmtWhen({ date: ho.date, time: ho.start })}).`);
+      if (ahead && (t.date + " " + fmtMin(en)) > (ho.date + " " + ho.start)) errs.push(`${label} končí až po začiatku odovzdania (${fmtWhen({ date: ho.date, time: ho.start })}).`);
       // steps may overlap: the workshop has several technicians
       slots.push({ label, date: t.date, st, en });
     });
@@ -1135,9 +1137,7 @@ table.preview tr.skip td { color: var(--muted); }
   $("vDay").onclick = () => { state.view = "day"; if (state.anchor.getDay() === 0) state.anchor = addDays(state.anchor, 1); render(); };
   $("vStock").onclick = () => { state.view = "stock"; state.picking = false; state.pickStockId = ""; render(); };
   function startPicking(dateStr) {
-    const today = new Date();
     let a = dateStr ? parseIso(dateStr) : state.anchor;
-    if (iso(a) < iso(today)) a = today;
     if (a.getDay() === 0) a = addDays(a, 1);
     state.anchor = a; state.view = "week"; state.picking = true;
     render();
