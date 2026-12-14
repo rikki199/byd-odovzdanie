@@ -654,6 +654,8 @@ table.preview tr.skip td { color: var(--muted); }
 
   // ---------- Stock list ----------
   const sellerKey = x => String(x || "").trim().toUpperCase();
+  // sellers offered in the handover form: only those with a vehicle still waiting for handover
+  const pendingSellers = () => [...new Set(state.stock.filter(v => v.status !== "delivered").map(v => sellerKey(v.seller)).filter(Boolean))];
   const bySeller = v => !state.stockSeller || (state.stockSeller === "__none" ? !sellerKey(v.seller) : sellerKey(v.seller) === state.stockSeller);
   function stockMatches(v) {
     if (!bySeller(v)) return false;
@@ -1046,7 +1048,7 @@ table.preview tr.skip td { color: var(--muted); }
     if (!bay) draft.bay = freeBayFor(draft, state.bookings);
     const sv = state.pickStockId && stockById(state.pickStockId);
     if (sv) { draft.stockId = sv.id; draft.customer = sv.customer || ""; draft.exec = sellerKey(sv.seller); }
-    if (!draft.exec) draft.exec = state.stockSeller && state.stockSeller !== "__none" ? state.stockSeller : (() => { try { return localStorage.getItem("bookSeller") || ""; } catch (_) { return ""; } })();
+    if (!draft.exec) { const last = state.stockSeller && state.stockSeller !== "__none" ? state.stockSeller : (() => { try { return localStorage.getItem("bookSeller") || ""; } catch (_) { return ""; } })(); if (pendingSellers().includes(sellerKey(last))) draft.exec = last; }
     state.pickStockId = "";
     state.sheet = { mode: "edit", draft, errors: [], prevStockId: draft.stockId || "" };
     renderSheet();
@@ -1090,7 +1092,7 @@ table.preview tr.skip td { color: var(--muted); }
         <div class="field"><label for="f-customer">Meno zákazníka</label><input id="f-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
         <div class="field"><label for="f-exec">Predajca</label><select id="f-exec" required>
           <option value="">Všetci predajcovia</option>
-          ${(() => { const list = [...new Set([...state.stock.map(v => sellerKey(v.seller)), ...state.bookings.map(b => sellerKey(b.exec))].filter(Boolean))];
+          ${(() => { const list = pendingSellers();
             if (d.exec && !list.includes(sellerKey(d.exec))) list.push(sellerKey(d.exec));
             return list.sort((a, b) => a.localeCompare(b, "sk")).map(x => `<option value="${esc(x)}" ${sellerKey(d.exec) === x ? "selected" : ""}>${esc(x)}</option>`).join(""); })()}
         </select></div>
