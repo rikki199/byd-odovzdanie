@@ -437,6 +437,7 @@ table.preview tr.skip td { color: var(--muted); }
   const vehicleName = v => [v.model, v.trim, v.color].filter(Boolean).join(" · ");
   const colorsOf = v => [v.color && "exteriér " + v.color, v.interior && "interiér " + v.interior].filter(Boolean).join(", ");
   const stockById = id => state.stock.find(v => v.id === id);
+  const LOCATIONS = ["Rožňavská"]; // where a vehicle stands; add new places here
   const COPY_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>`;
   const copyBtn = vin => vin ? `<button type="button" class="copybtn" data-copy="${esc(vin)}" title="Kopírovať VIN" aria-label="Kopírovať VIN ${esc(vin)}">${COPY_ICON}</button>` : "";
   // Vehicle preparation before handover: PDI, tyre change, wash — each planned for a date and time.
@@ -664,7 +665,7 @@ table.preview tr.skip td { color: var(--muted); }
     if (f !== "active" && f !== "all" && v.status !== f) return false;
     const q = state.stockQuery.trim().toLowerCase();
     if (!q) return true;
-    return [v.model, powertrain(v.model), v.invoiced ? "fakturované" : "nefakturované", v.trim, v.color, v.interior, v.vin, v.customer, v.notes].some(x => String(x || "").toLowerCase().includes(q));
+    return [v.model, powertrain(v.model), v.invoiced ? "fakturované" : "nefakturované", v.trim, v.color, v.interior, v.location, v.vin, v.customer, v.notes].some(x => String(x || "").toLowerCase().includes(q));
   }
 
   function renderStockSummary() {
@@ -717,7 +718,7 @@ table.preview tr.skip td { color: var(--muted); }
     const rows = state.stock.filter(stockMatches).sort((a, b) => (a.arrived || "9").localeCompare(b.arrived || "9"));
     if (!rows.length) { el.innerHTML = `<div class="empty"><h3>Nič sa nenašlo</h3><p>Skúste iný filter alebo hľadaný výraz.</p></div>`; return; }
     el.innerHTML = `<div class="table-scroll"><table class="stock"><thead><tr>
-        <th>Model</th><th>Exteriér</th><th>Interiér</th><th>VIN</th><th>Fakturácia</th><th>Stav</th><th>Príprava</th><th>Zákazník / predajca / odovzdanie</th>
+        <th>Model</th><th>Exteriér</th><th>Interiér</th><th>Umiestnenie</th><th>VIN</th><th>Fakturácia</th><th>Stav</th><th>Príprava</th><th>Zákazník / predajca / odovzdanie</th>
       </tr></thead><tbody>${rows.map(v => {
         const st = STOCK_STATUS[v.status], days = daysSince(v.arrived);
         const ho = v.handoverId ? state.bookings.find(b => b.id === v.handoverId && b.status !== "cancelled") : null;
@@ -725,6 +726,7 @@ table.preview tr.skip td { color: var(--muted); }
           <td><div class="model">${esc(v.model)}${powertrain(v.model) ? ` <span class="ptag">${powertrain(v.model)}</span>` : ""}</div>${v.trim ? `<div class="hint">${esc(v.trim)}</div>` : ""}</td>
           <td>${esc(v.color) || "—"}</td>
           <td>${esc(v.interior) || "—"}</td>
+          <td>${esc(v.location) || "—"}</td>
           <td class="vin"><span class="vinwrap">${esc(v.vin) || "—"}${copyBtn(v.vin)}</span></td>
           <td>${v.invoiced ? shortDate(parseIso(v.invoiced)) + " " + parseIso(v.invoiced).getFullYear() : `<span class="nofa">nefakturované</span>`}</td>
           <td><span class="pill" style="--stc:${st.color}">${st.label}</span></td>
@@ -736,7 +738,7 @@ table.preview tr.skip td { color: var(--muted); }
 
   function openStock(id) {
     const v = id ? stockById(id) : null;
-    const draft = v ? { ...v } : { id: null, model: "", trim: "", color: "", interior: "", vin: "", arrived: iso(new Date()), status: "sold", customer: "", notes: "", handoverId: "", prep: {} };
+    const draft = v ? { ...v } : { id: null, model: "", trim: "", color: "", interior: "", vin: "", arrived: iso(new Date()), status: "sold", customer: "", location: "", notes: "", handoverId: "", prep: {} };
     state.sheet = { mode: "stockEdit", draft, errors: [], confirmDelete: false };
     renderSheet();
   }
@@ -744,7 +746,7 @@ table.preview tr.skip td { color: var(--muted); }
     const d = state.sheet.draft, v = id => $(id).value;
     d.model = v("s-modelsel"); d.trim = v("s-trim"); d.color = v("s-color"); d.interior = v("s-interior"); d.vin = v("s-vin").toUpperCase().replace(/\s+/g, "");
     d.arrived = v("s-arrived"); d.invoiced = v("s-invoiced"); d.status = v("s-status");
-    d.customer = v("s-customer"); d.seller = v("s-seller"); d.notes = v("s-notes");
+    d.customer = v("s-customer"); d.seller = v("s-seller"); d.location = v("s-location"); d.notes = v("s-notes");
     d.prep = {};
     PREP.forEach(([k]) => { const date = v(`p-${k}-date`); d.prep[k] = { date, time: date ? v(`p-${k}-time`) : "", done: $(`p-${k}-done`).checked }; }); // no date (term cancelled) = no time
     if ($("p-tires-skip") && $("p-tires-skip").checked) d.prep.tires = { date: "", time: "", done: false, skip: true };
@@ -795,6 +797,7 @@ table.preview tr.skip td { color: var(--muted); }
         <div class="field"><label for="s-status">Stav</label><select id="s-status">${Object.entries(STOCK_STATUS).map(([k, v]) => `<option value="${k}" ${d.status === k ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>
         <div class="field"><label for="s-customer">Zákazník</label><input id="s-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
         <div class="field"><label for="s-seller">Predajca</label><input id="s-seller" list="sellers" value="${esc(d.seller || "")}" autocomplete="off"></div>
+        <div class="field"><label for="s-location">Umiestnenie vozidla</label><select id="s-location"><option value="">— nezadané —</option>${[...LOCATIONS, ...(d.location && !LOCATIONS.includes(d.location) ? [d.location] : [])].map(x => `<option value="${esc(x)}" ${d.location === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
         <div class="field full"><div class="section-title" style="margin:6px 0 2px">Príprava vozidla</div>
           <div class="prepgrid">${PREP.map(([k, label, mins]) => { const t = prepOf(d)[k] || {}; return `
             <span class="lbl">${label}<span class="hint" style="display:block;font-weight:400">${mins === 90 ? "1,5 h" : mins / 60 + " h"}</span></span>
@@ -1130,6 +1133,7 @@ table.preview tr.skip td { color: var(--muted); }
           <dt>Fakturácia</dt><dd>${sv.invoiced ? esc(shortDate(parseIso(sv.invoiced)) + " " + parseIso(sv.invoiced).getFullYear()) : `<span class="nofa">nefakturované</span>`}</dd>
           ${prepLines(sv, false)}
           <dt class="prep-last">Najskôr</dt><dd class="prep-last">${prepLast(sv) ? esc(fmtWhen({ date: prepLast(sv)[1].slice(0, 10), time: prepLast(sv)[1].slice(11) })) : "bez obmedzenia"}</dd>
+          <dt>Umiestnenie</dt><dd style="grid-column: span 3">${esc(sv.location) || "—"}</dd>
         </dl>`)(stockById(d.stockId)) : ""}
         <div class="field"><label for="f-customer">Meno zákazníka</label><input id="f-customer" value="${esc(d.customer)}" autocomplete="off" required></div>
         <div class="field"><label for="f-exec">Predajca</label><select id="f-exec" required>
@@ -1167,6 +1171,7 @@ table.preview tr.skip td { color: var(--muted); }
         ${colorsOf(sv) ? `<dt>Farba</dt><dd>${esc(colorsOf(sv))}</dd>` : ""}
         ${prepLines(sv, false)}
         <dt>VIN</dt><dd><span class="vinwrap" style="font-family:var(--font-mono)">${esc(sv.vin) || "—"}${copyBtn(sv.vin)}</span> · <button class="linkbtn" data-openstock="${esc(sv.id)}">Otvoriť kartu vozidla</button></dd>` : (b.vehicle ? `<dt>Vozidlo</dt><dd>${esc(b.vehicle)}</dd>` : "")}
+        ${sv.location ? `<dt>Umiestnenie</dt><dd>${esc(sv.location)}</dd>` : ""}
         ${b.exec ? `<dt>Predajca</dt><dd>${esc(b.exec)}</dd>` : ""}
         ${b.notes ? `<dt>Poznámky</dt><dd style="white-space:pre-wrap">${esc(b.notes)}</dd>` : ""}
       </dl>
@@ -1438,7 +1443,7 @@ table.preview tr.skip td { color: var(--muted); }
       s.errors = checkStock(d);
       if (s.errors.length) { renderSheet(); return; }
       const body = { model: canonicalModel(d.model), trim: d.trim.trim(), color: d.color.trim(), interior: d.interior.trim(), vin: d.vin, arrived: d.arrived, invoiced: d.invoiced || "",
-        status: d.status, customer: d.customer.trim(), seller: (d.seller || "").trim(), notes: d.notes.trim(), prep: d.prep || {},
+        status: d.status, customer: d.customer.trim(), seller: (d.seller || "").trim(), location: d.location || "", notes: d.notes.trim(), prep: d.prep || {},
         handoverId: d.handoverId || "", updatedAt: new Date().toISOString() };
       try {
         if (d.id) {
@@ -1534,7 +1539,7 @@ table.preview tr.skip td { color: var(--muted); }
         const x = d.data() || {};
         return { id: d.id, model: String(x.model || "Bez modelu"), trim: String(x.trim || ""), color: String(x.color || ""), interior: String(x.interior || ""), vin: String(x.vin || ""),
           arrived: /^\d{4}-\d\d-\d\d$/.test(x.arrived) ? x.arrived : "", invoiced: /^\d{4}-\d\d-\d\d$/.test(x.invoiced) ? x.invoiced : "",
-          status: x.status === "delivered" ? "delivered" : "sold", customer: String(x.customer || ""), seller: String(x.seller || ""), prep: x.prep && typeof x.prep === "object" ? x.prep : {}, notes: String(x.notes || ""),
+          status: x.status === "delivered" ? "delivered" : "sold", customer: String(x.customer || ""), seller: String(x.seller || ""), location: String(x.location || ""), prep: x.prep && typeof x.prep === "object" ? x.prep : {}, notes: String(x.notes || ""),
           handoverId: String(x.handoverId || ""), createdAt: x.createdAt };
       });
       if (!state.picking) render(); // week, day and list views all show vehicle data
