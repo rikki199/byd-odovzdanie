@@ -426,7 +426,8 @@ table.preview tr.skip td { color: var(--muted); }
     picking: false,
     prepOpen: (() => { try { return localStorage.getItem("prepOpen") === "1"; } catch (_) { return false; } })(),
     stockSort: (() => { try { return JSON.parse(localStorage.getItem("stockSort") || "null"); } catch (_) { return null; } })(),
-    stock: [], stockFilter: "active", stockQuery: "", stockSeller: (() => { try { return localStorage.getItem("stockSeller") || ""; } catch (_) { return ""; } })(), pickStockId: "",
+    stock: [], stockFilter: "active", stockQuery: "", stockSeller: (() => { try { return localStorage.getItem("stockSeller") || ""; } catch (_) { return ""; } })(),
+    stockLocation: (() => { try { return localStorage.getItem("stockLocation") || ""; } catch (_) { return ""; } })(), pickStockId: "",
   };
   let stockCol = null;
   const STOCK_STATUS = {
@@ -664,9 +665,10 @@ table.preview tr.skip td { color: var(--muted); }
   const sellerKey = x => String(x || "").trim().toUpperCase();
   // sellers offered in the handover form: only those with a vehicle still waiting for handover
   const pendingSellers = () => [...new Set(state.stock.filter(v => v.status !== "delivered").map(v => sellerKey(v.seller)).filter(Boolean))];
+  const byLocation = v => !state.stockLocation || (state.stockLocation === "__none" ? !v.location : v.location === state.stockLocation);
   const bySeller = v => !state.stockSeller || (state.stockSeller === "__none" ? !sellerKey(v.seller) : sellerKey(v.seller) === state.stockSeller);
   function stockMatches(v) {
-    if (!bySeller(v)) return false;
+    if (!bySeller(v) || !byLocation(v)) return false;
     const f = state.stockFilter;
     if (f === "active" && v.status === "delivered") return false;
     if (f !== "active" && f !== "all" && v.status !== f) return false;
@@ -692,11 +694,19 @@ table.preview tr.skip td { color: var(--muted); }
   function renderStock() {
     // sellers are offered only when they have a vehicle in the current view; a selected one that has none falls back to everybody
     const inView = v => state.stockFilter === "all" || (state.stockFilter === "active" ? v.status !== "delivered" : v.status === state.stockFilter);
-    const bySellerCount = {}; let noSeller = 0;
-    state.stock.filter(inView).forEach(v => { const k = sellerKey(v.seller); if (k) bySellerCount[k] = (bySellerCount[k] || 0) + 1; else noSeller++; });
-    if (state.loaded && state.stockSeller && !(state.stockSeller === "__none" ? noSeller : bySellerCount[state.stockSeller])) state.stockSeller = "";
+    const inRows = state.stock.filter(inView);
+    let bySellerCount, byLocationCount, noSeller, noLocation;
+    const tally = () => {
+      bySellerCount = {}; byLocationCount = {}; noSeller = 0; noLocation = 0;
+      inRows.filter(byLocation).forEach(v => { const k = sellerKey(v.seller); if (k) bySellerCount[k] = (bySellerCount[k] || 0) + 1; else noSeller++; });
+      inRows.filter(bySeller).forEach(v => { if (v.location) byLocationCount[v.location] = (byLocationCount[v.location] || 0) + 1; else noLocation++; });
+    };
+    tally();
+    // a selection with no vehicle left in this view is dropped, seller first, so the other filter is judged on the result
+    if (state.loaded && state.stockSeller && !(state.stockSeller === "__none" ? noSeller : bySellerCount[state.stockSeller])) { state.stockSeller = ""; tally(); }
+    if (state.loaded && state.stockLocation && !(state.stockLocation === "__none" ? noLocation : byLocationCount[state.stockLocation])) { state.stockLocation = ""; tally(); }
     const counts = {};
-    STOCK_FILTERS.forEach(([k]) => { counts[k] = state.stock.filter(v => bySeller(v)).filter(v => k === "all" || (k === "active" ? v.status !== "delivered" : v.status === k)).length; });
+    STOCK_FILTERS.forEach(([k]) => { counts[k] = state.stock.filter(v => bySeller(v) && byLocation(v)).filter(v => k === "all" || (k === "active" ? v.status !== "delivered" : v.status === k)).length; });
     const hadFocus = document.activeElement && document.activeElement.id === "stockSearch";
     const caret = hadFocus ? document.activeElement.selectionStart : 0;
     $("view").innerHTML = `<div class="stocktools">
@@ -705,6 +715,11 @@ table.preview tr.skip td { color: var(--muted); }
           <option value="">Všetci predajcovia</option>
           ${Object.keys(bySellerCount).sort((a, b) => a.localeCompare(b, "sk")).map(x => `<option value="${esc(x)}" ${state.stockSeller === x ? "selected" : ""}>Predajca ${esc(x)} (${bySellerCount[x]})</option>`).join("")}
           ${noSeller ? `<option value="__none" ${state.stockSeller === "__none" ? "selected" : ""}>Bez predajcu</option>` : ""}
+        </select>
+        <select id="stockLocation" aria-label="Filtrovať podľa umiestnenia" class="sellersel">
+          <option value="">Všetky umiestnenia</option>
+          ${Object.keys(byLocationCount).sort((a, b) => a.localeCompare(b, "sk")).map(x => `<option value="${esc(x)}" ${state.stockLocation === x ? "selected" : ""}>${esc(x)} (${byLocationCount[x]})</option>`).join("")}
+          ${noLocation ? `<option value="__none" ${state.stockLocation === "__none" ? "selected" : ""}>Umiestnenie nezadané</option>` : ""}
         </select>
         <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať vozidlá</button>
         <div class="chips">${STOCK_FILTERS.map(([k, l]) => `<button class="chip" data-sfilter="${k}" aria-pressed="${state.stockFilter === k}">${l}<b>${counts[k]}</b></button>`).join("")}</div>
@@ -1340,6 +1355,7 @@ table.preview tr.skip td { color: var(--muted); }
   });
   $("view").addEventListener("input", e => {
     if (e.target.id === "stockSearch") { state.stockQuery = e.target.value; renderStockList(); }
+    if (e.target.id === "stockLocation") { state.stockLocation = e.target.value; try { localStorage.setItem("stockLocation", state.stockLocation); } catch (_) {} renderStock(); }
     if (e.target.id === "stockSeller") { state.stockSeller = e.target.value; try { localStorage.setItem("stockSeller", state.stockSeller); } catch (_) {} renderStock(); }
   });
   $("view").addEventListener("mouseleave", () => { const g = $("view").querySelector(".ghost"); if (g) g.remove(); });
