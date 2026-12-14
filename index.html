@@ -682,8 +682,11 @@ table.preview tr.skip td { color: var(--muted); }
   }
 
   function renderStock() {
-    // a remembered salesperson who no longer has vehicles would leave the list empty
-    if (state.loaded && state.stockSeller && state.stockSeller !== "__none" && !state.stock.some(v => sellerKey(v.seller) === state.stockSeller)) state.stockSeller = "";
+    // sellers are offered only when they have a vehicle in the current view; a selected one that has none falls back to everybody
+    const inView = v => state.stockFilter === "all" || (state.stockFilter === "active" ? v.status !== "delivered" : v.status === state.stockFilter);
+    const bySellerCount = {}; let noSeller = 0;
+    state.stock.filter(inView).forEach(v => { const k = sellerKey(v.seller); if (k) bySellerCount[k] = (bySellerCount[k] || 0) + 1; else noSeller++; });
+    if (state.loaded && state.stockSeller && !(state.stockSeller === "__none" ? noSeller : bySellerCount[state.stockSeller])) state.stockSeller = "";
     const counts = {};
     STOCK_FILTERS.forEach(([k]) => { counts[k] = state.stock.filter(v => bySeller(v)).filter(v => k === "all" || (k === "active" ? v.status !== "delivered" : v.status === k)).length; });
     const hadFocus = document.activeElement && document.activeElement.id === "stockSearch";
@@ -692,8 +695,8 @@ table.preview tr.skip td { color: var(--muted); }
         <input id="stockSearch" type="search" placeholder="Hľadať model, farbu, VIN, zákazníka…" value="${esc(state.stockQuery)}" aria-label="Hľadať vo vozidlách">
         <select id="stockSeller" aria-label="Filtrovať podľa predajcu" class="sellersel">
           <option value="">Všetci predajcovia</option>
-          ${[...new Set(state.stock.map(v => sellerKey(v.seller)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "sk")).map(x => `<option value="${esc(x)}" ${state.stockSeller === x ? "selected" : ""}>Predajca ${esc(x)} (${state.stock.filter(v => sellerKey(v.seller) === x && (state.stockFilter === "all" || (state.stockFilter === "active" ? v.status !== "delivered" : v.status === state.stockFilter))).length})</option>`).join("")}
-          ${state.stock.some(v => !sellerKey(v.seller)) ? `<option value="__none" ${state.stockSeller === "__none" ? "selected" : ""}>Bez predajcu</option>` : ""}
+          ${Object.keys(bySellerCount).sort((a, b) => a.localeCompare(b, "sk")).map(x => `<option value="${esc(x)}" ${state.stockSeller === x ? "selected" : ""}>Predajca ${esc(x)} (${bySellerCount[x]})</option>`).join("")}
+          ${noSeller ? `<option value="__none" ${state.stockSeller === "__none" ? "selected" : ""}>Bez predajcu</option>` : ""}
         </select>
         <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať z Excelu</button>
         <div class="chips">${STOCK_FILTERS.map(([k, l]) => `<button class="chip" data-sfilter="${k}" aria-pressed="${state.stockFilter === k}">${l}<b>${counts[k]}</b></button>`).join("")}</div>
