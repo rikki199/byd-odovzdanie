@@ -698,7 +698,7 @@ table.preview tr.skip td { color: var(--muted); }
           ${Object.keys(bySellerCount).sort((a, b) => a.localeCompare(b, "sk")).map(x => `<option value="${esc(x)}" ${state.stockSeller === x ? "selected" : ""}>Predajca ${esc(x)} (${bySellerCount[x]})</option>`).join("")}
           ${noSeller ? `<option value="__none" ${state.stockSeller === "__none" ? "selected" : ""}>Bez predajcu</option>` : ""}
         </select>
-        <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať z Excelu</button>
+        <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať vozidlá</button>
         <div class="chips">${STOCK_FILTERS.map(([k, l]) => `<button class="chip" data-sfilter="${k}" aria-pressed="${state.stockFilter === k}">${l}<b>${counts[k]}</b></button>`).join("")}</div>
       </div><div id="stockList"></div>`;
     renderStockList();
@@ -711,7 +711,7 @@ table.preview tr.skip td { color: var(--muted); }
       el.innerHTML = `<div class="empty"><h3>${state.loaded ? "Zoznam vozidiel je prázdny" : "Načítavam vozidlá…"}</h3>
         <p>Pridajte predané vozidlá, ktoré čakajú na odovzdanie. Pri plánovaní odovzdania ich vyberiete zo zoznamu a ostatné údaje sa doplnia samy.</p>
         <div class="actions" style="justify-content:center"><button class="btn primary" data-addstock ${state.canWrite ? "" : "disabled"}>Pridať vozidlo</button>
-        <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať z Excelu</button></div></div>`;
+        <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať vozidlá</button></div></div>`;
       return;
     }
     const rows = state.stock.filter(stockMatches).sort((a, b) => (a.arrived || "9").localeCompare(b.arrived || "9"));
@@ -932,6 +932,42 @@ table.preview tr.skip td { color: var(--muted); }
     });
     return xlsxPromise;
   }
+  // Pasted text (copied from a mail or sheet), one vehicle per line, columns separated by a tab or 2+ spaces:
+  //   [seller] <tab> VIN <tab> customer <tab> "MODEL Trim, exterior colour, interior colour"
+  const shortSeller = name => {
+    const t = String(name || "").trim(); if (!t) return "";
+    const paren = t.match(/\(([^)]{1,4})\)\s*$/); if (paren) return paren[1].toUpperCase();   // "Matej Kostelný (MT)" -> MT
+    if (/^[A-ZÀ-Ž]{1,4}$/.test(t)) return t;                                                       // already an abbreviation
+    return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).map(w => w[0]).join("").toUpperCase(); // "Richard Egri" -> RE
+  };
+  function parsePasted(text) {
+    const vinRe = /^[A-HJ-NPR-Z0-9]{17}$/;
+    const rows = [["Model", "Výbava", "Farba exteriér", "Farba interiér", "VIN", "Stav", "Zákazník", "Predajca"]];
+    String(text || "").split(/\r?\n/).filter(l => l.trim()).forEach(line => {
+      const cols = (line.includes("\t") ? line.split("\t") : line.split(/\s{2,}|\s;\s|;/)).map(c => c.trim()).filter((c, i, a) => c || i < a.length);
+      let vi = cols.findIndex(c => vinRe.test(c.toUpperCase().replace(/\s+/g, "")));
+      if (vi < 0 && cols.length >= 4) vi = 1; // no valid VIN: assume the usual layout so the row is reported as "neplatný VIN"
+      const vin = vi >= 0 ? cols[vi].toUpperCase().replace(/\s+/g, "") : "";
+      const seller = vi > 0 ? shortSeller(cols.slice(0, vi).join(" ")) : "";
+      const customer = vi >= 0 ? cols[vi + 1] || "" : "";
+      const desc = vi >= 0 ? cols.slice(vi + 2).join(", ") : line;
+      const parts = desc.split(",").map(x => x.trim()).filter(Boolean);
+      const words = (parts[0] || "").split(/\s+/).filter(Boolean);
+      const key = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^byd/, "");
+      let n = 0; for (let k = words.length; k >= 1; k--) { if (BYD_MODELS.some(m => key(m) === key(words.slice(0, k).join(" ")))) { n = k; break; } }
+      const model = n ? words.slice(0, n).join(" ") : (parts[0] || ""), trim = n ? words.slice(n).join(" ") : "";
+      rows.push([model, trim, parts[1] || "", parts.slice(2).join(", "), vin, "Predané", customer, seller]);
+    });
+    return rows;
+  }
+  function readImportText() {
+    const s = state.sheet; if (!s || s.mode !== "import") return;
+    s.text = $("importText").value; s.error = ""; s.plan = null; s.fileName = "";
+    const rows = parsePasted(s.text);
+    if (rows.length < 2) s.error = "Vložte aspoň jeden riadok. Na riadku má byť VIN, zákazník a „MODEL Výbava, farba exteriéru, farba interiéru“.";
+    else { s.plan = planImport(rows); s.fileName = "vložený text (" + (rows.length - 1) + (rows.length === 2 ? " riadok)" : rows.length <= 5 ? " riadky)" : " riadkov)"); }
+    renderSheet();
+  }
   async function readImportFile(file) {
     const s = state.sheet; if (!s || s.mode !== "import") return;
     s.fileName = file.name; s.plan = null; s.error = ""; s.busy = "Čítam súbor…"; renderSheet();
@@ -964,7 +1000,7 @@ table.preview tr.skip td { color: var(--muted); }
   function importSheetHtml(s) {
     const p = s.plan, ok = p ? p.rows.filter(r => r.action === "new" || r.action === "update") : [];
     const nNew = ok.filter(r => r.action === "new").length, nUpd = ok.filter(r => r.action === "update").length, nErr = p ? p.rows.filter(r => r.action === "error").length : 0, nSkip = p ? p.rows.filter(r => r.action === "skip").length : 0;
-    return `<div class="sheet-head"><h2>Nahrať sklad z Excelu</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
+    return `<div class="sheet-head"><h2>Nahrať vozidlá z Excelu alebo textu</h2><button class="btn icon" data-close aria-label="Zavrieť">✕</button></div>
       <div><div class="section-title">Stĺpce, ktoré aplikácia rozpozná</div>
         <div class="collist">${IMPORT_COLS.filter(c => !c[3]).map(([k, l]) => `<code>${l}${k === "model" ? " *" : ""}</code>`).join("")}</div>
         <p class="hint" style="margin:8px 0 0">Prvý riadok hárku má obsahovať nadpisy. Povinný je Model a Zákazník. Nahrajú sa len predané vozidlá bez fakturácie alebo s fakturáciou najviac 5 dní starou; rezervácie, voľné vozidlá, vozidlá Fleet Flow a staršie faktúry sa vynechajú. Ak VIN už v zozname je, vozidlo sa aktualizuje a nepridá sa druhýkrát. Stav môže byť Predané alebo Odovzdané; prázdny stav pri vyplnenom zákazníkovi znamená Predané.</p>
@@ -974,15 +1010,18 @@ table.preview tr.skip td { color: var(--muted); }
         <span class="hint">.xlsx, .xls alebo .csv</span>
         <input id="importFile" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" ${s.running ? "disabled" : ""}>
       </label>
+      <div class="field"><label for="importText">Alebo vložte text (jedno vozidlo na riadok)</label>
+        <textarea id="importText" rows="4" placeholder="Predajca&#9;VIN&#9;Zákazník&#9;MODEL Výbava, farba exteriéru, farba interiéru" ${s.running ? "disabled" : ""}>${esc(s.text || "")}</textarea>
+        <div class="actions"><button type="button" class="btn" data-parsetext ${s.running ? "disabled" : ""}>Načítať text</button><span class="hint">Predajca môže byť aj celým menom (Richard Egri → RE) alebo so skratkou v zátvorke (Matej Kostelný (MT) → MT).</span></div></div>
       ${s.busy ? `<div class="notice">${esc(s.busy)}</div>` : ""}
       ${s.error ? `<div class="err">${esc(s.error)}</div>` : ""}
       ${p && p.rows.length && !s.error ? `
         <div class="importstats"><span class="pill" style="--stc:var(--st-ready)">Nové: ${nNew}</span><span class="pill" style="--stc:var(--st-scheduled)">Aktualizované: ${nUpd}</span>${nSkip ? `<span class="pill" style="--stc:var(--st-done)">Vynechajú sa: ${nSkip}</span>` : ""}${nErr ? `<span class="pill" style="--stc:var(--st-cancel)">S chybou (vynechajú sa): ${nErr}</span>` : ""}</div>
-        <div class="table-scroll" style="margin:0"><table class="preview"><thead><tr><th>Riadok</th><th>Akcia</th><th>Model</th><th>Exteriér</th><th>Interiér</th><th>VIN</th><th>Príchod</th></tr></thead><tbody>
+        <div class="table-scroll" style="margin:0"><table class="preview"><thead><tr><th>Riadok</th><th>Akcia</th><th>Model</th><th>Exteriér</th><th>Interiér</th><th>VIN</th><th>Zákazník</th><th>Predajca</th></tr></thead><tbody>
           ${p.rows.slice(0, 300).map(r => `<tr class="${r.action === "error" ? "bad" : r.action === "skip" ? "skip" : ""}"><td>${r.line}</td>
             <td>${r.action === "new" ? "Pridať" : r.action === "update" ? "Aktualizovať" : (r.action === "skip" ? "Vynechať: " : "") + esc(r.errors.join(", "))}</td>
             <td>${esc(r.data.model)}${r.data.trim ? " " + esc(r.data.trim) : ""}</td><td>${esc(r.data.color)}</td><td>${esc(r.data.interior)}</td>
-            <td style="font-family:var(--font-mono)">${esc(r.data.vin)}</td><td>${r.data.arrived ? shortDate(parseIso(r.data.arrived)) + " " + r.data.arrived.slice(0, 4) : ""}</td></tr>`).join("")}
+            <td style="font-family:var(--font-mono)">${esc(r.data.vin)}</td><td>${esc(r.data.customer)}</td><td>${esc(r.data.seller)}</td></tr>`).join("")}
         </tbody></table></div>
         ${p.rows.length > 300 ? `<div class="hint">Zobrazených prvých 300 z ${p.rows.length} riadkov.</div>` : ""}
         <div class="actions"><button class="btn primary" data-doimport ${ok.length && !s.running && state.canWrite ? "" : "disabled"}>${s.running ? esc(s.running) : "Nahrať " + ok.length + " " + (ok.length === 1 ? "vozidlo" : ok.length >= 2 && ok.length <= 4 ? "vozidlá" : "vozidiel")}</button>
@@ -1284,6 +1323,7 @@ table.preview tr.skip td { color: var(--muted); }
     }
     if (e.target.matches("[data-overlay]") || e.target.closest("[data-close]")) { closeSheet(); return; }
     if (s.mode === "import") {
+      if (e.target.closest("[data-parsetext]")) readImportText();
       if (e.target.closest("[data-template]")) saveTemplate();
       if (e.target.closest("[data-doimport]")) runImport();
       return;
