@@ -176,6 +176,12 @@ table.stock .model { font-weight: 600; }
 .copybtn:hover { color: var(--ink); border-color: var(--muted); }
 .copybtn.ok { color: var(--st-ready); border-color: var(--st-ready); }
 .nofa { color: var(--st-progress); font-weight: 600; white-space: nowrap; }
+.sortbtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; border-radius: 4px; }
+.sortbtn:hover { color: var(--ink); }
+.sortbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sortbtn .arr { font-size: 10px; opacity: .45; }
+.sortbtn.on { color: var(--ink); }
+.sortbtn.on .arr { opacity: 1; color: var(--accent); }
 .age { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .age.old { color: var(--st-cancel); font-weight: 600; }
 .linkbtn { border: 0; background: none; padding: 0; color: var(--st-scheduled); font-weight: 600; text-align: left; }
@@ -419,6 +425,7 @@ table.preview tr.skip td { color: var(--muted); }
     sheet: null,
     picking: false,
     prepOpen: (() => { try { return localStorage.getItem("prepOpen") === "1"; } catch (_) { return false; } })(),
+    stockSort: (() => { try { return JSON.parse(localStorage.getItem("stockSort") || "null"); } catch (_) { return null; } })(),
     stock: [], stockFilter: "active", stockQuery: "", stockSeller: (() => { try { return localStorage.getItem("stockSeller") || ""; } catch (_) { return ""; } })(), pickStockId: "",
   };
   let stockCol = null;
@@ -706,6 +713,18 @@ table.preview tr.skip td { color: var(--muted); }
     if (hadFocus) { const i = $("stockSearch"); i.focus(); try { i.setSelectionRange(caret, caret); } catch (_) {} }
   }
 
+  // Sortable columns of the vehicle list: key -> [header text, value used for sorting]
+  const SORT_COLS = {
+    model: ["Model", v => v.model + " " + v.trim], color: ["Exteriér", v => v.color], interior: ["Interiér", v => v.interior], location: ["Umiestnenie", v => v.location],
+    vin: ["VIN", v => v.vin], invoiced: ["Fakturácia", v => v.invoiced], status: ["Stav", v => STOCK_STATUS[v.status].label],
+    prep: ["Príprava", v => v.status === "delivered" ? "" : (prepLast(v) || [, ""])[1]], customer: ["Zákazník / predajca / odovzdanie", v => v.customer],
+  };
+  function sortRows(rows) {
+    const so = state.stockSort, col = so && SORT_COLS[so.key];
+    if (!col) return rows.sort((a, b) => (a.arrived || "9").localeCompare(b.arrived || "9"));
+    const dir = so.dir === "desc" ? -1 : 1;
+    return rows.sort((a, b) => dir * String(col[1](a) || "").localeCompare(String(col[1](b) || ""), "sk", { numeric: true, sensitivity: "base" }) || String(a.customer).localeCompare(String(b.customer), "sk"));
+  }
   function renderStockList() {
     const el = $("stockList"); if (!el) return;
     if (!state.stock.length) {
@@ -715,10 +734,10 @@ table.preview tr.skip td { color: var(--muted); }
         <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať vozidlá</button></div></div>`;
       return;
     }
-    const rows = state.stock.filter(stockMatches).sort((a, b) => (a.arrived || "9").localeCompare(b.arrived || "9"));
+    const rows = sortRows(state.stock.filter(stockMatches));
     if (!rows.length) { el.innerHTML = `<div class="empty"><h3>Nič sa nenašlo</h3><p>Skúste iný filter alebo hľadaný výraz.</p></div>`; return; }
     el.innerHTML = `<div class="table-scroll"><table class="stock"><thead><tr>
-        <th>Model</th><th>Exteriér</th><th>Interiér</th><th>Umiestnenie</th><th>VIN</th><th>Fakturácia</th><th>Stav</th><th>Príprava</th><th>Zákazník / predajca / odovzdanie</th>
+        ${Object.entries(SORT_COLS).map(([k, [label]]) => { const on = state.stockSort && state.stockSort.key === k; return `<th aria-sort="${on ? (state.stockSort.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="sortbtn ${on ? "on" : ""}" data-sort="${k}" title="Zoradiť podľa: ${esc(label)}">${label}<span class="arr">${on ? (state.stockSort.dir === "desc" ? "▼" : "▲") : "↕"}</span></button></th>`; }).join("")}
       </tr></thead><tbody>${rows.map(v => {
         const st = STOCK_STATUS[v.status], days = daysSince(v.arrived);
         const ho = v.handoverId ? state.bookings.find(b => b.id === v.handoverId && b.status !== "cancelled") : null;
@@ -1259,6 +1278,13 @@ table.preview tr.skip td { color: var(--muted); }
   }
 
   $("view").addEventListener("click", e => {
+    const so = e.target.closest("[data-sort]");
+    if (so) {
+      const k = so.dataset.sort, cur = state.stockSort;
+      state.stockSort = !cur || cur.key !== k ? { key: k, dir: "asc" } : cur.dir === "asc" ? { key: k, dir: "desc" } : null;
+      try { localStorage.setItem("stockSort", JSON.stringify(state.stockSort)); } catch (_) {}
+      renderStockList(); return;
+    }
     if (e.target.closest("[data-preptoggle]")) {
       state.prepOpen = !state.prepOpen;
       try { localStorage.setItem("prepOpen", state.prepOpen ? "1" : "0"); } catch (_) {}
