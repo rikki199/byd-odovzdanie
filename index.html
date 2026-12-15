@@ -991,11 +991,16 @@ table.preview tr.skip td { color: var(--muted); }
     String(text || "").split(/\r?\n/).filter(l => l.trim()).forEach(line => {
       const cols = (line.includes("\t") ? line.split("\t") : line.split(/\s{2,}|\s;\s|;/)).map(c => c.trim()).filter((c, i, a) => c || i < a.length);
       let vi = cols.findIndex(c => vinRe.test(c.toUpperCase().replace(/\s+/g, "")));
-      if (vi < 0 && cols.length >= 4) vi = 1; // no valid VIN: assume the usual layout so the row is reported as "neplatný VIN"
+      // no valid VIN: take the column that looks most like one so the row is reported as "neplatný VIN"
+      if (vi < 0) vi = cols.findIndex(c => /^(?=.*\d)[A-Za-z0-9]{6,20}$/.test(c.replace(/\s+/g, "")));
+      if (vi < 0 && cols.length >= 4) vi = 1;
       const vin = vi >= 0 ? cols[vi].toUpperCase().replace(/\s+/g, "") : "";
-      const seller = vi > 0 ? shortSeller(cols.slice(0, vi).join(" ")) : "";
-      const customer = vi >= 0 ? cols[vi + 1] || "" : "";
-      const desc = vi >= 0 ? cols.slice(vi + 2).join(", ") : line;
+      // two layouts: [seller, customer, VIN, model…] or [seller, VIN, customer, model…]
+      const before = vi >= 0 ? cols.slice(0, vi) : [], after = vi >= 0 ? cols.slice(vi + 1) : [];
+      let seller, customer, desc;
+      if (vi < 0) { seller = ""; customer = ""; desc = line; }
+      else if (before.length >= 2) { seller = shortSeller(before[0]); customer = before.slice(1).join(" "); desc = after.join(", "); }
+      else { seller = shortSeller(before.join(" ")); customer = after[0] || ""; desc = after.slice(1).join(", "); }
       const parts = desc.split(",").map(x => x.trim()).filter(Boolean);
       const words = (parts[0] || "").split(/\s+/).filter(Boolean);
       const key = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^byd/, "");
@@ -1056,8 +1061,8 @@ table.preview tr.skip td { color: var(--muted); }
         <input id="importFile" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" ${s.running ? "disabled" : ""}>
       </label>
       <div class="field"><label for="importText">Alebo vložte text (jedno vozidlo na riadok)</label>
-        <textarea id="importText" rows="4" placeholder="Predajca&#9;VIN&#9;Zákazník&#9;MODEL Výbava, farba exteriéru, farba interiéru" ${s.running ? "disabled" : ""}>${esc(s.text || "")}</textarea>
-        <div class="actions"><button type="button" class="btn" data-parsetext ${s.running ? "disabled" : ""}>Načítať text</button><span class="hint">Predajca môže byť aj celým menom (Richard Egri → RE) alebo so skratkou v zátvorke (Matej Kostelný (MT) → MT).</span></div></div>
+        <textarea id="importText" rows="4" placeholder="Predajca&#9;Zákazník&#9;VIN&#9;MODEL Výbava, farba exteriéru, farba interiéru" ${s.running ? "disabled" : ""}>${esc(s.text || "")}</textarea>
+        <div class="actions"><button type="button" class="btn" data-parsetext ${s.running ? "disabled" : ""}>Načítať text</button><span class="hint">Poradie stĺpcov: Predajca, Zákazník, VIN, Model s výbavou a farby (aj Predajca, VIN, Zákazník…). Predajca môže byť aj celým menom (Richard Egri → RE) alebo so skratkou v zátvorke (Matej Kostelný (MT) → MT). Farba interiéru je nepovinná.</span></div></div>
       ${s.busy ? `<div class="notice">${esc(s.busy)}</div>` : ""}
       ${s.error ? `<div class="err">${esc(s.error)}</div>` : ""}
       ${p && p.rows.length && !s.error ? `
