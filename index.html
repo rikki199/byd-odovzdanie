@@ -412,7 +412,7 @@ table.preview tr.skip td { color: var(--muted); }
     if (clash) {
       const dup = clash.stockId && b.stockId && clash.stockId === b.stockId; // same vehicle booked twice, e.g. a double click on save
       errs.push((BAYS > 1 ? "Miesto " + b.bay + " je už obsadené: " : "Tento čas je už obsadený: ") + clash.customer + " od " + clash.start + " do " + fmtMin(toMin(clash.start) + clash.duration) + "." + (dup ? " Toto vozidlo má v tomto čase už iné odovzdanie, vyzerá to na duplicitu." : ""));
-      errs.clashId = clash.id;
+      errs.clashId = clash.id; errs.clashDup = !!dup;
     }
     return errs;
   }
@@ -1199,7 +1199,7 @@ table.preview tr.skip td { color: var(--muted); }
         <div class="field" ${BAYS > 1 ? "" : "hidden"}><label for="f-bay">Miesto odovzdania</label><select id="f-bay">${Array.from({ length: BAYS }, (_, k) => `<option value="${k + 1}" ${Number(d.bay) === k + 1 ? "selected" : ""}>Miesto ${k + 1}</option>`).join("")}</select></div>
         <div class="field full"><span class="hint">${h ? DAY_NAMES[parseIso(d.date).getDay()] + ": otváracie hodiny " + fmtMin(h[0]) + "–" + fmtMin(h[1]) + ". Ponúkajú sa len časy, ktoré skončia do zatvorenia." : "V nedeľu zatvorené. Vyberte pondelok až sobotu."}</span></div>
         <div class="field full"><label for="f-notes">Poznámky</label><textarea id="f-notes" placeholder="Protiúčet, príslušenstvo na montáž, želania zákazníka…">${esc(d.notes)}</textarea></div>
-        ${s.errors.length ? `<div class="full">${s.errors.map(e => `<div class="err">${esc(e)}</div>`).join("")}${s.errors.clashId ? `<button type="button" class="btn" style="margin-top:6px" data-openho="${esc(s.errors.clashId)}">Otvoriť toto odovzdanie</button>` : ""}</div>` : ""}
+        ${s.errors.length ? `<div class="full">${s.errors.map(e => `<div class="err">${esc(e)}</div>`).join("")}${s.errors.clashDup ? `<button type="button" class="btn primary" style="margin-top:6px" data-mergeho="${esc(s.errors.clashId)}">Vymazať duplicitu a uložiť zmeny</button> ` : ""}${s.errors.clashId ? `<button type="button" class="btn" style="margin-top:6px" data-openho="${esc(s.errors.clashId)}">Otvoriť toto odovzdanie</button>` : ""}</div>` : ""}
         <div class="full actions"><button type="submit" class="btn primary" ${state.canWrite && state.dbOk ? "" : "disabled"}>${d.id ? "Uložiť zmeny" : "Naplánovať odovzdanie"}</button><button type="button" class="btn" data-close>Zrušiť</button></div>
       </form>`;
     } else if (s.mode === "stockEdit") {
@@ -1380,6 +1380,11 @@ table.preview tr.skip td { color: var(--muted); }
   $("sheetRoot").addEventListener("click", async e => {
     const s = state.sheet; if (!s) return;
     if (s.mode === "import" && s.running) return;
+    const mg = e.target.closest("[data-mergeho]");
+    if (mg && s.mode === "edit") { // the blocking handover is a duplicate of this one (same vehicle): remove it and save this one
+      try { await col.doc(mg.dataset.mergeho).delete(); } catch (err) { writeFailed(err); return; }
+      const f = $("bookForm"); if (f) f.requestSubmit(); return;
+    }
     if (s.mode === "edit" && e.target.closest("[data-allsellers]")) {
       readForm(); s.draft.exec = "";
       try { localStorage.setItem("bookSeller", ""); } catch (_) {}
