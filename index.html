@@ -409,7 +409,11 @@ table.preview tr.skip td { color: var(--muted); }
     if (last && b.date + " " + b.start >= iso(nw) + " " + fmtMin(nw.getHours() * 60 + nw.getMinutes()) && b.date + " " + b.start < last[1])
       errs.push("Príprava vozidla končí až " + fmtWhen({ date: last[1].slice(0, 10), time: last[1].slice(11) }) + ". Odovzdanie naplánujte neskôr.");
     const clash = all.find(o => o.id !== b.id && o.status !== "cancelled" && o.date === b.date && Number(o.bay) === Number(b.bay) && overlaps(o, b));
-    if (clash) errs.push((BAYS > 1 ? "Miesto " + b.bay + " je už obsadené: " : "Tento čas je už obsadený: ") + clash.customer + " od " + clash.start + " do " + fmtMin(toMin(clash.start) + clash.duration) + ".");
+    if (clash) {
+      const dup = clash.stockId && b.stockId && clash.stockId === b.stockId; // same vehicle booked twice, e.g. a double click on save
+      errs.push((BAYS > 1 ? "Miesto " + b.bay + " je už obsadené: " : "Tento čas je už obsadený: ") + clash.customer + " od " + clash.start + " do " + fmtMin(toMin(clash.start) + clash.duration) + "." + (dup ? " Toto vozidlo má v tomto čase už iné odovzdanie, vyzerá to na duplicitu." : ""));
+      errs.clashId = clash.id;
+    }
     return errs;
   }
   function progress(b) { const c = b.checklist || {}, sv = b.stockId && stockById(b.stockId); return CHECK_KEYS.filter(k => c[k] || (sv && CHECK_PREP[k] && prepDoneBy(sv, CHECK_PREP[k]))).length; }
@@ -1195,7 +1199,7 @@ table.preview tr.skip td { color: var(--muted); }
         <div class="field" ${BAYS > 1 ? "" : "hidden"}><label for="f-bay">Miesto odovzdania</label><select id="f-bay">${Array.from({ length: BAYS }, (_, k) => `<option value="${k + 1}" ${Number(d.bay) === k + 1 ? "selected" : ""}>Miesto ${k + 1}</option>`).join("")}</select></div>
         <div class="field full"><span class="hint">${h ? DAY_NAMES[parseIso(d.date).getDay()] + ": otváracie hodiny " + fmtMin(h[0]) + "–" + fmtMin(h[1]) + ". Ponúkajú sa len časy, ktoré skončia do zatvorenia." : "V nedeľu zatvorené. Vyberte pondelok až sobotu."}</span></div>
         <div class="field full"><label for="f-notes">Poznámky</label><textarea id="f-notes" placeholder="Protiúčet, príslušenstvo na montáž, želania zákazníka…">${esc(d.notes)}</textarea></div>
-        ${s.errors.length ? `<div class="full">${s.errors.map(e => `<div class="err">${esc(e)}</div>`).join("")}</div>` : ""}
+        ${s.errors.length ? `<div class="full">${s.errors.map(e => `<div class="err">${esc(e)}</div>`).join("")}${s.errors.clashId ? `<button type="button" class="btn" style="margin-top:6px" data-openho="${esc(s.errors.clashId)}">Otvoriť toto odovzdanie</button>` : ""}</div>` : ""}
         <div class="full actions"><button type="submit" class="btn primary" ${state.canWrite && state.dbOk ? "" : "disabled"}>${d.id ? "Uložiť zmeny" : "Naplánovať odovzdanie"}</button><button type="button" class="btn" data-close>Zrušiť</button></div>
       </form>`;
     } else if (s.mode === "stockEdit") {
@@ -1523,6 +1527,7 @@ table.preview tr.skip td { color: var(--muted); }
     if (!d.exec.trim()) s.errors.unshift("Zadajte predajcu.");
     if (!chosen) s.errors.unshift("Vyberte vozidlo zo zoznamu.");
     if (s.errors.length) { renderSheet(); return; }
+    if (s.saving) return; s.saving = true; // a second click or Enter while saving would create the handover twice
     d.vehicle = vehicleName(chosen);
     const body = { customer: d.customer.trim(), vehicle: d.vehicle, exec: d.exec.trim(),
       date: d.date, start: d.start, duration: d.duration, bay: d.bay, notes: d.notes.trim(), status: d.status || "scheduled",
@@ -1539,7 +1544,7 @@ table.preview tr.skip td { color: var(--muted); }
       }
       const sv = body.stockId && stockById(body.stockId);
       if (sv && sv.status !== "delivered") await syncStock(sv.id, { handoverId: id, customer: body.customer });
-    } catch (err) { writeFailed(err); }
+    } catch (err) { s.saving = false; writeFailed(err); }
   });
 
   // Open the calendar when a date field is clicked anywhere, not only on its icon.
