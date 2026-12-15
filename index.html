@@ -76,6 +76,8 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.06); }
 .btn.danger { color: var(--st-cancel); }
+.btn.import { margin-left: auto; border: 1.5px dashed var(--accent); color: var(--accent); font-weight: 600; }
+.btn.import:hover { background: var(--accent); color: var(--accent-ink); border-style: solid; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: transparent; padding: 7px 12px; font-weight: 500; color: var(--muted); }
@@ -733,8 +735,8 @@ table.preview tr.skip td { color: var(--muted); }
           ${Object.keys(byLocationCount).sort((a, b) => a.localeCompare(b, "sk")).map(x => `<option value="${esc(x)}" ${state.stockLocation === x ? "selected" : ""}>${esc(x)} (${byLocationCount[x]})</option>`).join("")}
           ${noLocation ? `<option value="__none" ${state.stockLocation === "__none" ? "selected" : ""}>Umiestnenie nezadané</option>` : ""}
         </select>
-        <button class="btn" data-import ${state.canWrite ? "" : "disabled"}>Nahrať vozidlá</button>
         <div class="chips">${STOCK_FILTERS.map(([k, l]) => `<button class="chip" data-sfilter="${k}" aria-pressed="${state.stockFilter === k}">${l}<b>${counts[k]}</b></button>`).join("")}</div>
+        <button class="btn import" data-import ${state.canWrite ? "" : "disabled"}>⬆ Nahrať z Excelu / textu</button>
       </div><div id="stockList"></div>`;
     renderStockList();
     if (hadFocus) { const i = $("stockSearch"); i.focus(); try { i.setSelectionRange(caret, caret); } catch (_) {} }
