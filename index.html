@@ -395,6 +395,10 @@ table.preview tr.skip td { color: var(--muted); }
     const errs = [];
     if (!b.customer.trim()) errs.push("Zadajte meno zákazníka.");
     if (!b.date) { errs.push("Vyberte dátum."); return errs; }
+    // an existing booking whose date, time and bay did not change can still be edited (notes, seller…), even if it overlaps an older one
+    const prev = b.id && all.find(o => o.id === b.id);
+    if (prev && prev.date === b.date && prev.start === b.start && Number(prev.duration) === Number(b.duration) && Number(prev.bay) === Number(b.bay)
+      && !(prev.status === "cancelled" && b.status !== "cancelled")) return errs;
     const h = hoursFor(b.date);
     if (!h) { errs.push("V nedeľu je predajňa zatvorená. Vyberte pondelok až sobotu."); return errs; }
     const s = toMin(b.start), e = s + b.duration;
