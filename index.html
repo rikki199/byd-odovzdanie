@@ -1328,7 +1328,7 @@ table.preview tr.skip td { color: var(--muted); }
   function fitBoard() {
     const col = document.querySelector(".board .col"); if (!col) return;
     const top = col.getBoundingClientRect().top + window.scrollY;
-    const ppm = Math.max(0.7, Math.min(1.1, (window.innerHeight - top - 72) / (DAY_END - DAY_START)));
+    const ppm = isPhone() ? 1.4 : Math.max(0.7, Math.min(1.1, (window.innerHeight - top - 72) / (DAY_END - DAY_START))); // phone: the page scrolls, so give short handovers room for client and car
     document.querySelector(".board").style.setProperty("--ppm", ppm.toFixed(3) + "px");
   }
   window.addEventListener("resize", fitBoard);
