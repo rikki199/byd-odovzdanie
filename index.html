@@ -98,6 +98,7 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
 .notice { margin-top: 4px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--sunken); color: var(--muted); }
 
 /* Week board */
+.preptoggle, .hl { display: none; }
 .board-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 32px; }
 .board { display: grid; grid-template-columns: 56px repeat(6, minmax(150px, 1fr)); min-width: 960px; padding-bottom: 12px; } /* room for the 18:00 label */
 .dayhead { position: sticky; top: 0; padding: 10px 10px 8px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--surface); }
@@ -246,7 +247,20 @@ table.preview tr.skip td { color: var(--muted); }
 .plate { font-family: var(--font-mono); font-weight: 600; font-size: 11.5px; letter-spacing: .06em; background: var(--plate); color: var(--plate-ink); border-radius: 3px; padding: 0 5px; border: 1px solid rgb(0 0 0 / .25); text-transform: uppercase; }
 .pill { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; color: var(--stc); background: color-mix(in srgb, var(--stc) 14%, transparent); white-space: nowrap; }
 
-@media (max-width: 700px) { .bar { position: static; } .summary { grid-template-columns: 1fr 1fr; gap: 8px; padding-block: 10px; } .stat { padding: 8px 10px; } .stat .sub { font-size: 11.5px; } .daytitle { margin: 16px 0 6px; } .daytitle span { color: var(--muted); font-weight: 500; margin-left: 6px; } .daytitle.today { color: var(--accent); } .prephint { margin: 8px 0 2px; } }
+@media (max-width: 700px) {
+  .bar { position: static; }
+  body[data-view="week"] .summary { display: none; }
+  .summary { grid-template-columns: 1fr 1fr; gap: 8px; padding-block: 10px; } .stat { padding: 8px 10px; } .stat .sub { font-size: 11.5px; }
+  /* week on a phone: one day per screen, swipe left/right */
+  .board-scroll { scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+  .board { grid-template-columns: repeat(6, calc(100vw - 34px)); min-width: 0; }
+  .board > * { scroll-snap-align: start; }
+  .corner, .times, .bayrow-corner, .prephead { display: none; }
+  .preptoggle { display: inline-block; margin-bottom: 8px; }
+  .hl { display: block; position: absolute; left: 4px; transform: translateY(2px); background: var(--surface); padding: 0 2px; line-height: 1.1; font-family: var(--font-mono); font-size: 10px; color: var(--muted); z-index: 1; pointer-events: none; }
+  .dayhead { padding: 10px 12px 8px; } .dayhead .dn { font-size: 16px; } .dayhead .dd, .dayhead .hrs { font-size: 12.5px; }
+  .card .t { font-size: 11px; } .card .c { font-size: 13px; } .card .v { font-size: 12px; }
+}
 /* Sheet */
 .overlay { position: fixed; inset: 0; z-index: 20; background: rgb(8 12 20 / .45); display: flex; justify-content: flex-end; }
 .sheet { width: min(560px, 100%); overflow-x: hidden; height: 100%; background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 18px) max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 24px) 20px; display: flex; flex-direction: column; gap: 18px; }
@@ -520,6 +534,7 @@ table.preview tr.skip td { color: var(--muted); }
 
   function render() {
     const isStock = state.view === "stock";
+    document.body.dataset.view = state.view;
     $("navGroup").hidden = isStock;
     renderRange(); if (isStock) renderStockSummary(); else renderSummary(); renderNotice();
     if (state.view === "week") renderWeek(); else if (state.view === "day") renderDay(); else renderStock();
@@ -583,7 +598,6 @@ table.preview tr.skip td { color: var(--muted); }
   }
 
   function renderWeek() {
-    if (isPhone() && !state.picking) return renderWeekList();
     const mon = mondayOf(state.anchor), today = iso(new Date());
     const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
     const height = `calc(${DAY_END - DAY_START} * var(--ppm))`;
@@ -591,6 +605,7 @@ table.preview tr.skip td { color: var(--muted); }
     let html = state.picking ? `<div class="pickbar"><strong>Vyberte termín odovzdania${pickV ? ": " + esc(vehicleName(pickV)) : ""}</strong>
       <span class="hint">${pickV && prepLast(pickV) ? `Odovzdanie najskôr ${esc(fmtWhen({ date: prepLast(pickV)[1].slice(0, 10), time: prepLast(pickV)[1].slice(11) }))}, po poslednom kroku prípravy. ` : ""}Kliknite na voľný čas v kalendári. Zelený náhľad znamená voľný termín (1 h 30 min), červený obsadený alebo mimo otváracích hodín.</span>
       <button class="btn" data-manual>Zadať ručne</button><button class="btn" data-cancelpick>Zrušiť</button></div>` : "";
+    html += `<button type="button" class="btn preptoggle" data-preptoggle aria-expanded="${state.prepOpen}">${state.prepOpen ? "▾ Skryť prípravu" : "▸ Zobraziť prípravu"}</button>`;
     html += `<div class="board-scroll ${state.picking ? "picking" : ""}"><div class="board"><div class="corner"></div>`;
     for (let i = 0; i < 6; i++) {
       const d = addDays(mon, i), ds = iso(d), h = hoursFor(ds);
@@ -617,6 +632,7 @@ table.preview tr.skip td { color: var(--muted); }
     for (let i = 0; i < 6; i++) {
       const d = addDays(mon, i), ds = iso(d), h = hoursFor(ds);
       html += `<div class="col ${ds < today ? "past" : ""}" data-date="${ds}" style="height:${height}">`;
+      for (let m = DAY_START; m <= DAY_END; m += 60) html += `<span class="hl" style="top:calc(${m - DAY_START} * var(--ppm))">${fmtMin(m).slice(0, 2)}</span>`;
       const early = pickV && prepLast(pickV);
       if (early && ds <= early[1].slice(0, 10)) {
         const upto = ds < early[1].slice(0, 10) ? DAY_END : Math.min(DAY_END, toMin(early[1].slice(11)));
@@ -635,8 +651,13 @@ table.preview tr.skip td { color: var(--muted); }
       html += `</div>`;
     }
     html += `</div></div>`;
+    const oldScroll = document.querySelector(".board-scroll"), keepX = oldScroll ? oldScroll.scrollLeft : 0, weekKey = iso(mon);
     $("view").innerHTML = html;
     fitBoard();
+    if (isPhone()) { // jump to today (or Monday) when the week changes, otherwise keep the swiped day
+      const sc = document.querySelector(".board-scroll"), th = sc.querySelector(".dayhead.today") || sc.querySelector(".dayhead");
+      sc.scrollLeft = oldScroll && state.phoneWeek === weekKey ? keepX : th.offsetLeft; state.phoneWeek = weekKey;
+    }
     if (!state.bookings.length && state.loaded && !state.picking) {
       $("view").insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:0 0 10px">Zatiaľ nie sú naplánované žiadne odovzdania. Kliknite na voľný čas v rozvrhu alebo použite <b>Nové odovzdanie</b>.</p>`);
     }
@@ -665,20 +686,7 @@ table.preview tr.skip td { color: var(--muted); }
         <div class="right"><span class="pill">${stepDone(t, mins) ? "Hotové" : "Naplánované"}</span></div>
       </button>`).join("");
   };
-  // phones: the week as a readable list per day (the grid stays for picking a slot)
   const isPhone = () => matchMedia("(max-width: 700px)").matches;
-  function renderWeekList() {
-    const mon = mondayOf(state.anchor), today = iso(new Date());
-    let html = `<div class="daylist">`;
-    for (let i = 0; i < 6; i++) {
-      const d = addDays(mon, i), ds = iso(d);
-      const list = state.bookings.filter(b => b.date === ds).sort((a, b) => a.start.localeCompare(b.start));
-      const prep = prepRows(ds, false);
-      html += `<h3 class="section-title daytitle ${ds === today ? "today" : ""}">${DAY_NAMES[d.getDay()]} <span>${shortDate(d)}</span></h3>`
-        + (list.length || prep ? list.map(bookingRow).join("") + (prep ? `<div class="hint prephint">Príprava</div>` + prep : "") : `<div class="hint">Žiadne odovzdania</div>`);
-    }
-    $("view").innerHTML = html + `</div>`;
-  }
   let phoneMode = isPhone();
   addEventListener("resize", () => { if (isPhone() !== phoneMode) { phoneMode = isPhone(); render(); } });
 
