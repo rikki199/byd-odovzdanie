@@ -253,6 +253,10 @@ table.preview tr.skip td { color: var(--muted); }
 @media (max-width: 700px) {
   #userMenuBtn:not([hidden]) { display: block; }
   .bar { position: static; }
+  /* the main action floats at the bottom so the header stays short */
+  #newBtn { position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); z-index: 30; padding: 12px 18px; border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / .3); }
+  .btn.totop { right: auto; left: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
+  main.wrap { padding-bottom: 88px; }
   /* account actions (change password, log out) in a menu top right */
   .bar .wrap { position: relative; padding-right: 64px; }
   #userMenuBtn { position: absolute; top: 12px; right: 16px; width: 40px; height: 40px; padding: 0; font-size: 18px; }
@@ -556,7 +560,7 @@ table.preview tr.skip td { color: var(--muted); }
   }
 
   function renderRange() {
-    if (state.view === "week") {
+    if (state.view === "week" && !isPhone()) {
       const m = mondayOf(state.anchor), s = addDays(m, 5);
       $("range").textContent = shortDate(m) + " – " + shortDate(s) + " " + s.getFullYear();
     } else {
@@ -666,9 +670,11 @@ table.preview tr.skip td { color: var(--muted); }
     const oldScroll = document.querySelector(".board-scroll"), keepX = oldScroll ? oldScroll.scrollLeft : 0, weekKey = iso(mon);
     $("view").innerHTML = html;
     fitBoard();
-    if (isPhone()) { // jump to today (or Monday) when the week changes, otherwise keep the swiped day
-      const sc = document.querySelector(".board-scroll"), th = sc.querySelector(".dayhead.today") || sc.querySelector(".dayhead");
-      sc.scrollLeft = oldScroll && state.phoneWeek === weekKey ? keepX : th.offsetLeft; state.phoneWeek = weekKey;
+    if (isPhone()) { // open on the anchor day when the week changes (or after "Dnes"), otherwise keep the swiped day
+      const sc = document.querySelector(".board-scroll"), heads = sc.querySelectorAll(".dayhead"), w = heads[1].offsetLeft - heads[0].offsetLeft;
+      const idx = Math.min(5, Math.max(0, state.anchor.getDay() - 1));
+      sc.scrollLeft = oldScroll && state.phoneWeek === weekKey ? keepX : heads[idx].offsetLeft; state.phoneWeek = weekKey;
+      sc.addEventListener("scroll", () => { const i = Math.min(5, Math.max(0, Math.round(sc.scrollLeft / w))); const d = addDays(mon, i); if (iso(d) !== iso(state.anchor)) { state.anchor = d; renderRange(); } }, { passive: true });
     }
     if (!state.bookings.length && state.loaded && !state.picking) {
       $("view").insertAdjacentHTML("afterbegin", `<p class="hint" style="margin:0 0 10px">Zatiaľ nie sú naplánované žiadne odovzdania. Kliknite na voľný čas v rozvrhu alebo použite <b>Nové odovzdanie</b>.</p>`);
@@ -1317,7 +1323,7 @@ table.preview tr.skip td { color: var(--muted); }
   // ---------- Events ----------
   $("prev").onclick = () => { state.anchor = addDays(state.anchor, state.view === "week" ? -7 : (state.anchor.getDay() === 1 ? -2 : -1)); render(); };
   $("next").onclick = () => { state.anchor = addDays(state.anchor, state.view === "week" ? 7 : (state.anchor.getDay() === 6 ? 2 : 1)); render(); };
-  $("today").onclick = () => { const n = new Date(); state.anchor = n.getDay() === 0 ? addDays(n, 1) : n; render(); };
+  $("today").onclick = () => { const n = new Date(); state.anchor = n.getDay() === 0 ? addDays(n, 1) : n; state.phoneWeek = null; render(); };
   $("vWeek").onclick = () => { state.view = "week"; render(); };
   $("vDay").onclick = () => { state.view = "day"; if (state.anchor.getDay() === 0) state.anchor = addDays(state.anchor, 1); render(); };
   $("vStock").onclick = () => { state.view = "stock"; state.picking = false; state.pickStockId = ""; render(); };
