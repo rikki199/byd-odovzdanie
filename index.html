@@ -246,6 +246,7 @@ table.preview tr.skip td { color: var(--muted); }
 .plate { font-family: var(--font-mono); font-weight: 600; font-size: 11.5px; letter-spacing: .06em; background: var(--plate); color: var(--plate-ink); border-radius: 3px; padding: 0 5px; border: 1px solid rgb(0 0 0 / .25); text-transform: uppercase; }
 .pill { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; color: var(--stc); background: color-mix(in srgb, var(--stc) 14%, transparent); white-space: nowrap; }
 
+@media (max-width: 700px) { .bar { position: static; } .summary { grid-template-columns: 1fr 1fr; gap: 8px; padding-block: 10px; } .stat { padding: 8px 10px; } .stat .sub { font-size: 11.5px; } .daytitle { margin: 16px 0 6px; } .daytitle span { color: var(--muted); font-weight: 500; margin-left: 6px; } .daytitle.today { color: var(--accent); } .prephint { margin: 8px 0 2px; } }
 /* Sheet */
 .overlay { position: fixed; inset: 0; z-index: 20; background: rgb(8 12 20 / .45); display: flex; justify-content: flex-end; }
 .sheet { width: min(560px, 100%); overflow-x: hidden; height: 100%; background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 18px) max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 24px) 20px; display: flex; flex-direction: column; gap: 18px; }
@@ -582,6 +583,7 @@ table.preview tr.skip td { color: var(--muted); }
   }
 
   function renderWeek() {
+    if (isPhone() && !state.picking) return renderWeekList();
     const mon = mondayOf(state.anchor), today = iso(new Date());
     const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
     const height = `calc(${DAY_END - DAY_START} * var(--ppm))`;
@@ -640,6 +642,46 @@ table.preview tr.skip td { color: var(--muted); }
     }
   }
 
+  const bookingRow = b => {
+    const st = STATUS[b.status] || STATUS.scheduled, p = progress(b);
+    return `<button class="row" data-id="${esc(b.id)}" style="--stc:${st.color}">
+      <div class="time">${esc(b.start)}<small>do ${fmtMin(toMin(b.start) + b.duration)}</small></div>
+      <div class="main"><div class="who">${esc(b.customer)}</div>
+        <div class="meta">${b.vehicle ? `<span>${esc(b.vehicle)}</span>` : ""}${BAYS > 1 ? `<span>Miesto ${esc(b.bay)}</span>` : ""}${b.exec ? `<span>predajca: ${esc(b.exec)}</span>` : ""}</div></div>
+      <div class="right"><span class="pill">${st.label}</span>
+        <div><div class="prog"><i style="width:${Math.round(p / CHECK_KEYS.length * 100)}%"></i></div><div class="progtxt">${p}/${CHECK_KEYS.length} úkonov</div></div></div>
+    </button>`;
+  };
+  const prepRows = (ds, title = true) => {
+    const tasks = [];
+    state.stock.forEach(v => PREP.forEach(([k, label, mins]) => { const t = prepOf(v)[k]; if (t && t.date === ds) tasks.push({ v, label, t, mins }); }));
+    if (!tasks.length) return "";
+    tasks.sort((a, b) => (a.t.time || "99").localeCompare(b.t.time || "99"));
+    return (title ? `<h3 class="section-title" style="margin:14px 0 2px">Príprava vozidiel</h3>` : "") + tasks.map(({ v, label, t, mins }) => `
+      <button class="row" data-stock="${esc(v.id)}" style="--stc:${stepDone(t, mins) ? "var(--st-ready)" : "var(--st-progress)"}">
+        <div class="time">${esc(t.time || "—")}${t.time ? `<small>do ${prepEnd(t, mins)}</small>` : ""}</div>
+        <div class="main"><div class="who">${label} · ${esc(v.model)}</div>
+          <div class="meta"><span>${esc(colorsOf(v))}</span>${v.vin ? `<span style="font-family:var(--font-mono)">VIN …${esc(v.vin.slice(-6))}</span>` : ""}<span>${esc(v.customer)}</span></div></div>
+        <div class="right"><span class="pill">${stepDone(t, mins) ? "Hotové" : "Naplánované"}</span></div>
+      </button>`).join("");
+  };
+  // phones: the week as a readable list per day (the grid stays for picking a slot)
+  const isPhone = () => matchMedia("(max-width: 700px)").matches;
+  function renderWeekList() {
+    const mon = mondayOf(state.anchor), today = iso(new Date());
+    let html = `<div class="daylist">`;
+    for (let i = 0; i < 6; i++) {
+      const d = addDays(mon, i), ds = iso(d);
+      const list = state.bookings.filter(b => b.date === ds).sort((a, b) => a.start.localeCompare(b.start));
+      const prep = prepRows(ds, false);
+      html += `<h3 class="section-title daytitle ${ds === today ? "today" : ""}">${DAY_NAMES[d.getDay()]} <span>${shortDate(d)}</span></h3>`
+        + (list.length || prep ? list.map(bookingRow).join("") + (prep ? `<div class="hint prephint">Príprava</div>` + prep : "") : `<div class="hint">Žiadne odovzdania</div>`);
+    }
+    $("view").innerHTML = html + `</div>`;
+  }
+  let phoneMode = isPhone();
+  addEventListener("resize", () => { if (isPhone() !== phoneMode) { phoneMode = isPhone(); render(); } });
+
   function renderDay() {
     const ds = iso(state.anchor), h = hoursFor(ds);
     const list = state.bookings.filter(b => b.date === ds).sort((a, b) => a.start.localeCompare(b.start));
@@ -651,29 +693,9 @@ table.preview tr.skip td { color: var(--muted); }
         <p>Každý termín ukazuje čas, zákazníka, auto, miesto odovzdania a stav kontrolného zoznamu.</p>
         <button class="btn primary" data-new="${ds}" ${state.canWrite ? "" : "disabled"}>Naplánovať odovzdanie</button></div>`;
     } else {
-      list.forEach(b => {
-        const st = STATUS[b.status] || STATUS.scheduled, p = progress(b);
-        html += `<button class="row" data-id="${esc(b.id)}" style="--stc:${st.color}">
-          <div class="time">${esc(b.start)}<small>do ${fmtMin(toMin(b.start) + b.duration)}</small></div>
-          <div class="main"><div class="who">${esc(b.customer)}</div>
-            <div class="meta">${b.vehicle ? `<span>${esc(b.vehicle)}</span>` : ""}${BAYS > 1 ? `<span>Miesto ${esc(b.bay)}</span>` : ""}${b.exec ? `<span>predajca: ${esc(b.exec)}</span>` : ""}</div></div>
-          <div class="right"><span class="pill">${st.label}</span>
-            <div><div class="prog"><i style="width:${Math.round(p / CHECK_KEYS.length * 100)}%"></i></div><div class="progtxt">${p}/${CHECK_KEYS.length} úkonov</div></div></div>
-        </button>`;
-      });
+      list.forEach(b => { html += bookingRow(b); });
     }
-    const tasks = [];
-    state.stock.forEach(v => PREP.forEach(([k, label, mins]) => { const t = prepOf(v)[k]; if (t && t.date === ds) tasks.push({ v, label, t, mins }); }));
-    if (tasks.length) {
-      tasks.sort((a, b) => (a.t.time || "99").localeCompare(b.t.time || "99"));
-      html += `<h3 class="section-title" style="margin:14px 0 2px">Príprava vozidiel</h3>` + tasks.map(({ v, label, t, mins }) => `
-        <button class="row" data-stock="${esc(v.id)}" style="--stc:${stepDone(t, mins) ? "var(--st-ready)" : "var(--st-progress)"}">
-          <div class="time">${esc(t.time || "—")}${t.time ? `<small>do ${prepEnd(t, mins)}</small>` : ""}</div>
-          <div class="main"><div class="who">${label} · ${esc(v.model)}</div>
-            <div class="meta"><span>${esc(colorsOf(v))}</span>${v.vin ? `<span style="font-family:var(--font-mono)">VIN …${esc(v.vin.slice(-6))}</span>` : ""}<span>${esc(v.customer)}</span></div></div>
-          <div class="right"><span class="pill">${stepDone(t, mins) ? "Hotové" : "Naplánované"}</span></div>
-        </button>`).join("");
-    }
+    html += prepRows(ds);
     html += `</div>`;
     $("view").innerHTML = html;
   }
