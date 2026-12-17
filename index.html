@@ -1321,8 +1321,8 @@ table.preview tr.skip td { color: var(--muted); }
   }
 
   // ---------- Events ----------
-  $("prev").onclick = () => { state.anchor = addDays(state.anchor, state.view === "week" ? -7 : (state.anchor.getDay() === 1 ? -2 : -1)); render(); };
-  $("next").onclick = () => { state.anchor = addDays(state.anchor, state.view === "week" ? 7 : (state.anchor.getDay() === 6 ? 2 : 1)); render(); };
+  $("prev").onclick = () => { state.anchor = addDays(state.view === "week" && isPhone() ? mondayOf(state.anchor) : state.anchor, state.view === "week" ? -7 : (state.anchor.getDay() === 1 ? -2 : -1)); render(); };
+  $("next").onclick = () => { state.anchor = addDays(state.view === "week" && isPhone() ? mondayOf(state.anchor) : state.anchor, state.view === "week" ? 7 : (state.anchor.getDay() === 6 ? 2 : 1)); render(); };
   $("today").onclick = () => { const n = new Date(); state.anchor = n.getDay() === 0 ? addDays(n, 1) : n; state.phoneWeek = null; render(); };
   $("vWeek").onclick = () => { state.view = "week"; render(); };
   $("vDay").onclick = () => { state.view = "day"; if (state.anchor.getDay() === 0) state.anchor = addDays(state.anchor, 1); render(); };
